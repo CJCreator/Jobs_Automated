@@ -2,23 +2,12 @@
 
 import { useState } from "react";
 import { ApiError, apiBlob } from "@/lib/client/api";
+import { download } from "@/lib/client/download";
 import { Button, Card, Notice, Spinner } from "@/components/ui/primitives";
 import { en } from "@/i18n/en";
 
 const t = en.dataExport;
 const p = en.dataExportPdfs;
-
-// Same fetch-and-blob pattern as the PDF export in review-view.tsx, copied here on purpose.
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 export function ExportData() {
   const [busy, setBusy] = useState(false);

@@ -136,7 +136,6 @@ export const en = {
       uploadTitle: "Upload your resume",
       uploadHelp: "PDF only, up to 5 MB. Uploading again re-reads your resume. Facts you already confirmed stay confirmed when the new resume still says the same thing. Additional facts you added and the list of claims you can't confirm are kept.",
       fileLabel: "Resume (PDF)",
-      providerFallback: "your AI provider",
       uploadButton: "Upload and read resume",
       working: "Reading your resume. This can take up to a minute. Please keep this page open.",
       done: "Resume read. Review the facts below and confirm the ones that are true.",
@@ -179,7 +178,6 @@ export const en = {
         skill: "Skill",
         extra: "Fact about you",
       },
-      confirmedLabel: (what: string) => `Confirmed: ${what}`,
       jobHeading: (n: number) => `Job ${n}`,
       eduHeading: (n: number) => `Education ${n}`,
       bulletsHeading: "Bullets",
@@ -191,7 +189,6 @@ export const en = {
       removeJob: "Remove this job",
       removeBullet: "Remove this bullet",
       removeEducation: "Remove this education entry",
-      removeSkill: (name: string) => `Remove skill ${name}`,
       removeExtra: "Remove this fact",
       removeClaim: (claim: string) => `Remove "${claim}" from the list`,
       noBullets: "No bullets for this job yet.",
@@ -209,7 +206,6 @@ export const en = {
       saveFailed: "Your facts could not be saved. Try again.",
       toTailoring: "Tailor a resume",
       needBullet: "Confirm a job and at least one of its bullets to start tailoring.",
-      leaveWarning: "You have unsaved changes.",
       // P0-10
       notInResume: "Not found in your resume",
       notInResumeHint: "The AI added this and we could not find it in your uploaded file. Confirm it only if it is true.",
@@ -259,7 +255,6 @@ export const en = {
       exportBlockedBody: "These accepted lines are not in your confirmed facts:",
       jdTitle: "Job description",
       jdToggle: "Show job description",
-      jdHide: "Hide job description",
       listTitle: "Suggested changes",
       emptyTitle: "No suggestions came back",
       emptyBody: "The AI did not propose any changes for this job. Try a longer job description.",
@@ -517,5 +512,3 @@ export const en = {
     },
   },
 } as const;
-
-export type Strings = typeof en;

@@ -228,7 +228,7 @@ export function Notice({
   );
 }
 
-/* ---------- Spinner, VisuallyHidden, Skeleton ---------- */
+/* ---------- Spinner, Skeleton ---------- */
 
 export function Spinner({ className }: { className?: string }) {
   return (
@@ -237,10 +237,6 @@ export function Spinner({ className }: { className?: string }) {
       <path d="M21 12a9 9 0 00-9-9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
-}
-
-export function VisuallyHidden({ children }: { children: ReactNode }) {
-  return <span className="sr-only">{children}</span>;
 }
 
 export function Skeleton({ className }: { className?: string }) {

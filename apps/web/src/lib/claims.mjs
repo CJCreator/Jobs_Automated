@@ -48,6 +48,7 @@
 // Pure functions, no I/O, so `node --test` can import this file directly.
 
 import { unsupportedNumberContexts, figureContexts } from "./number-context.mjs";
+import { escapeRegExp } from "./regex-escape.mjs";
 
 const CURRENCY_PREFIX = {
   "₹": "INR", "rs": "INR", "rs.": "INR", "inr": "INR",
@@ -441,8 +442,6 @@ export function borrowedTerms(text, facts, { before = "", jdText = "" } = {}) {
   }
   return [...out];
 }
-
-const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Whole-word, case-insensitive: "Java" is not found inside "JavaScript". */
 function containsPhrase(haystack, phrase) {

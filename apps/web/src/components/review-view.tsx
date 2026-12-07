@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, apiBlob, ApiError } from "@/lib/client/api";
+import { download } from "@/lib/client/download";
 import type { CheckIssue, Coverage, SuggestionAction, Tailoring } from "@/lib/client/types";
 import { KeywordCoverage } from "@/components/keyword-coverage";
 import { SuggestionCard } from "@/components/suggestion-card";
@@ -14,17 +15,6 @@ const t = en.app.review;
 function safeFilename(title: string, company: string) {
   const base = `Resume - ${title} - ${company}`.replace(/[^\p{L}\p{N} _.-]+/gu, "").replace(/\s+/g, " ").trim();
   return `${base || "Resume"}.pdf`;
-}
-
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** Refused issues grouped by the suggestion they came from; those with no suggestion share one group. */
