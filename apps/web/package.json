@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
-    "@electric-sql/pglite": "^0.5.16",
+    "@electric-sql/pglite": "^0.6.1",
     "next": "16.4.6",
     "next-auth": "5.0.0-beta.32",
     "pdfjs-dist": "^6.4.299",
