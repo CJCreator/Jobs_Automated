@@ -310,7 +310,7 @@ export function Chip({
           label={removeLabel ?? (typeof children === "string" ? `Remove ${children}` : "Remove")}
           size="sm"
           onClick={onRemove}
-          className="rounded-full text-base!"
+          className="rounded-full!"
         >
           <XIcon />
         </IconButton>
