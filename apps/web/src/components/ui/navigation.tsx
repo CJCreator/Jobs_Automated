@@ -58,8 +58,9 @@ function TabsView({ tabs, label, value, onSelect, className }: {
 
   return (
     <div className={className}>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown}
-        className="flex gap-1 overflow-x-auto border-b border-line">
+      {/* Hairline on a non-scrolling wrapper; the scrolling tablist would clip it. */}
+      <div className="border-b border-line">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-1 overflow-x-auto">
         {tabs.map((t, i) => {
           const selected = i === current;
           return (
@@ -74,16 +75,18 @@ function TabsView({ tabs, label, value, onSelect, className }: {
               tabIndex={selected ? 0 : -1}
               onClick={() => onSelect(t.id)}
               className={cn(
-                "-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 text-sm transition-colors duration-[var(--dur-1)]",
+                // Inset focus ring: the scrolling tablist would clip an outset one.
+                "inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-4 text-sm transition-colors duration-[var(--dur-1)] focus-visible:-outline-offset-2",
                 selected
-                  ? "border-brand font-semibold text-ink"
-                  : "border-transparent font-medium text-muted hover:text-ink",
+                  ? "border-brand font-semibold text-ink forced-colors:border-[Highlight]"
+                  : "border-transparent font-medium text-muted hover:text-ink forced-colors:border-[Canvas]",
               )}
             >
               {t.label}
             </button>
           );
         })}
+      </div>
       </div>
       {tabs.map((t, i) => (
         <div key={t.id} role="tabpanel" id={`${base}-panel-${t.id}`} aria-labelledby={`${base}-tab-${t.id}`}
@@ -224,7 +227,7 @@ function StepMarker({ status }: { status: StepStatus }) {
       "flex size-8 shrink-0 items-center justify-center rounded-full border-2 bg-surface",
       status === "current" ? "border-brand" : "border-line-strong",
     )}>
-      {status === "current" && <span className="size-2.5 rounded-full bg-brand forced-colors:bg-[CanvasText]" />}
+      {status === "current" && <span className="size-2.5 rounded-full bg-brand forced-colors:bg-[CanvasText] forced-colors:forced-color-adjust-none" />}
     </span>
   );
 }

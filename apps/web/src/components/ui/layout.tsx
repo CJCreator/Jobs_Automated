@@ -85,16 +85,16 @@ export function Section({
 export function Stat({ label, value, hint, className }: { label: ReactNode; value: ReactNode; hint?: ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <dt className="text-overline text-muted">{label}</dt>
-      <dd className="tabular font-serif text-3xl font-semibold text-ink">{value}</dd>
-      {hint && <dd className="text-sm text-muted">{hint}</dd>}
+      <p className="text-overline text-muted">{label}</p>
+      <p className="tabular font-serif text-3xl font-semibold text-ink">{value}</p>
+      {hint && <p className="text-sm text-muted">{hint}</p>}
     </div>
   );
 }
 
-/** Wraps Stats in the definition list their dt/dd need. */
+/** Responsive grid of Stats. */
 export function StatGroup({ children, className }: { children: ReactNode; className?: string }) {
-  return <dl className={cn("grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-6", className)}>{children}</dl>;
+  return <div className={cn("grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-6", className)}>{children}</div>;
 }
 
 /* ---------- Avatar ---------- */
@@ -193,7 +193,7 @@ export function Meter({
       >
         {/* scaleX, not width: transform-only motion. */}
         <div
-          className="h-full origin-left rounded-full bg-brand transition-transform duration-[var(--dur-3)] ease-[var(--ease-out)] rtl:origin-right"
+          className="h-full origin-left rounded-full bg-brand forced-colors:bg-[Highlight] forced-colors:forced-color-adjust-none transition-transform duration-[var(--dur-3)] ease-[var(--ease-out)] rtl:origin-right"
           style={{ transform: `scaleX(${ratio})` }}
         />
       </div>

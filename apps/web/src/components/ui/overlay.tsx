@@ -72,8 +72,9 @@ function useModal({ open, onClose, dismissible = true, initialFocusRef }: ModalP
       // Lock page scroll; the reserved gutter avoids a layout shift when the scrollbar goes.
       const root = document.documentElement;
       const prev = { overflow: root.style.overflow, gutter: root.style.scrollbarGutter };
+      const hasScrollbar = window.innerWidth > root.clientWidth;
       root.style.overflow = "hidden";
-      root.style.scrollbarGutter = "stable";
+      if (hasScrollbar) root.style.scrollbarGutter = "stable";
       return () => {
         root.style.overflow = prev.overflow;
         root.style.scrollbarGutter = prev.gutter;
@@ -96,8 +97,9 @@ function useModal({ open, onClose, dismissible = true, initialFocusRef }: ModalP
       if (e.key === "Escape" && !dismissible) e.preventDefault();
     },
     // Closed by other means (e.g. a form with method="dialog"): resync.
-    onClose: () => {
-      if (open) onClose();
+    // The open check skips the stale "close" a StrictMode remount queues.
+    onClose: (e: SyntheticEvent<HTMLDialogElement>) => {
+      if (open && !e.currentTarget.open) onClose();
     },
     // A scrim click is a press and release on the <dialog> itself, outside the panel.
     onPointerDown: (e: ReactPointerEvent<HTMLDialogElement>) => {
@@ -128,8 +130,9 @@ function ModalBody({
   headerExtra?: ReactNode;
   headerProps?: HTMLAttributes<HTMLDivElement>;
 }) {
+  // Safe-area padding sits here, not on the <dialog>, so a tap on it is not a scrim click.
   return (
-    <div className="flex h-full max-h-[inherit] min-h-0 flex-col">
+    <div className="flex h-full max-h-[inherit] min-h-0 flex-col pb-[env(safe-area-inset-bottom)] md:pb-0">
       <div {...headerProps} className={cn("flex flex-col px-4 pt-4 sm:px-6 sm:pt-6", headerProps?.className)}>
         {headerExtra}
         <div className="flex items-start gap-4">
@@ -241,8 +244,8 @@ export function Sheet(props: ModalProps) {
       className={cn(
         "z-modal overflow-hidden border border-line bg-surface-3 p-0 text-ink shadow-3",
         // Mobile: docked to the bottom. 768px and up: docked to the inline end, full height.
-        "mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-full rounded-t-xl border-b-0 pb-[env(safe-area-inset-bottom)]",
-        "md:ms-auto md:me-0 md:my-0 md:h-dvh md:max-h-dvh md:max-w-md md:rounded-none md:rounded-s-xl md:border-y-0 md:border-e-0 md:pb-0",
+        "mx-0 mt-auto mb-0 max-h-[90dvh] w-full max-w-full rounded-t-xl border-b-0",
+        "md:ms-auto md:me-0 md:my-0 md:h-dvh md:max-h-dvh md:max-w-md md:rounded-none md:rounded-s-xl md:border-y-0 md:border-e-0",
         modalMotion,
         "open:ease-[var(--ease-spring)]",
         "[--sheet-from:translateY(100%)] md:[--sheet-from:translateX(100%)] md:rtl:[--sheet-from:translateX(-100%)]",

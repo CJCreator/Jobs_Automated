@@ -154,6 +154,11 @@ export function Toaster({ children }: { children: ReactNode }) {
     timers.current.set(id, setTimeout(() => {
       timers.current.delete(id);
       dispatch({ type: "remove", id });
+      // Drop its announcement too, so stale text does not linger in the reading order.
+      setAnnounce((a) => ({
+        polite: a.polite?.id === id ? undefined : a.polite,
+        assertive: a.assertive?.id === id ? undefined : a.assertive,
+      }));
     }, EXIT_MS));
   }, []);
 
