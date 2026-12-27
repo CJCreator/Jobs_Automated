@@ -56,7 +56,7 @@ Rules:
 
 Fonts come from `@fontsource-variable/inter` and `@fontsource-variable/source-serif-4`, loaded with `next/font/local` in `src/app/layout.tsx` and exposed as `--font-sans` and `--font-serif`.
 
-- **Sans (Inter):** all UI and body text. `font-feature-settings: "cv11", "ss03"` (single-storey a off, rounded quotes). Data such as counts, dates, money and scores uses the `tabular` utility (`font-variant-numeric: tabular-nums`).
+- **Sans (Inter):** all UI and body text, default features (the fontsource latin subset carries `tnum` but not `cv11` or `ss03`). ₹ (U+20B9) is outside the latin subset and renders in the system fallback; accepted. Data such as counts, dates, money and scores uses the `tabular` utility (`font-variant-numeric: tabular-nums`).
 - **Serif (Source Serif 4):** h1 to h3 and display text only. `font-optical-sizing: auto`. Weight 600, with -0.01em tracking at 2xl and above.
 
 Scale, fluid where marked (16px root, rem units, so browser font size and zoom scale it):

@@ -223,8 +223,6 @@
     min-height: 100dvh;
     background: var(--bg);
     overflow-wrap: anywhere;
-    /* The fontsource Inter subsets omit these two features today; tnum is included. */
-    font-feature-settings: "cv11", "ss03";
   }
 
   h1,

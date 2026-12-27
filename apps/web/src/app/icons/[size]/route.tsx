@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 // Only these two sizes exist. Matched as whole strings, so "192abc" is a 404.
 const SIZES = new Set(["192", "512"]);
 
-const BRAND = "#2f3a8f";
+const BRAND = "#343996";
 const BRAND_INK = "#ffffff";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ size: string }> }) {
