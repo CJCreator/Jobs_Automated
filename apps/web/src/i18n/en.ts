@@ -229,6 +229,7 @@ export const en = {
       restored: "Put back. Save to keep it.",
       storageTitle: "Before you save",
       errEmail: "Enter an email like name@example.com, or leave it empty.",
+      unnamed: "Not filled in yet",
     },
     tailor: {
       title: "Tailor a resume",

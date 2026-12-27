@@ -236,101 +236,104 @@ export function ResumeView() {
   /* ---------- Upload card: first on an empty account, last otherwise ---------- */
 
   const emptyNow = counts.total === 0;
-  const uploadCard = (lead: boolean) => (
-    <Card className="space-y-6" aria-labelledby="upload-title">
-      <div className="flex items-start gap-4">
-        <span
-          aria-hidden="true"
-          className="flex size-12 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-muted [&>svg]:size-6"
-        >
-          <FileTextIcon />
-        </span>
-        <div className="min-w-0 flex-1 space-y-1">
-          <h2 id="upload-title" className="font-serif text-2xl font-semibold text-balance text-ink">
-            {lead && emptyNow ? t.emptyTitle : lead ? t.uploadTitle : t.reuploadTitle}
-          </h2>
-          {lead ? <p className="max-w-[60ch] text-pretty text-muted">{t.emptyBody}</p> : null}
-        </div>
-      </div>
-
-      {noKey ? (
-        <Notice tone="warn" title={t.noKeyTitle}>
-          <p>{trialUsedUp ? en.trial.usedUpUploads : t.noKeyBody}</p>
-          <Link href="/app/key" className="inline-flex min-h-11 items-center gap-1 font-semibold text-brand underline underline-offset-4">
-            {trialUsedUp ? en.trial.addKey : t.noKeyLink}
-            <ChevronRightIcon className="rtl:-scale-x-100" />
-          </Link>
-        </Notice>
-      ) : null}
-
-      {onTrial && trial ? <p className="tabular font-medium">{en.trial.leftUploads(trial.uploadsLeft)}</p> : null}
-
-      <fieldset disabled={noKey || uploading || !ready} className="min-w-0 space-y-6 border-0 p-0">
-        <legend className="sr-only">{t.uploadTitle}</legend>
-        <DropZone
-          inputRef={fileInput}
-          file={file}
-          error={fileError}
-          disabled={noKey || uploading || !ready}
-          onFile={(f) => {
-            setFile(f);
-            setFileError(null);
-          }}
-        />
-
-        <div className="space-y-2">
-          <Checkbox
-            id="resume-consent"
-            checked={consent}
-            required
-            describedBy={consentError ? "resume-consent-error" : undefined}
-            onChange={(e) => {
-              setConsent(e.target.checked);
-              if (e.target.checked) setConsentError(null);
-            }}
-            label={
-              <>
-                {llm ? en.consent.lead(providerLabel(llm.provider, providers)) : en.trial.consentLead}{" "}
-                <Link href="/privacy" target="_blank" className="inline-block min-h-6 font-semibold text-brand underline underline-offset-4">
-                  {en.consent.linkText}
-                </Link>
-              </>
-            }
-          />
-          {consentError ? (
-            <p id="resume-consent-error" className="flex items-start gap-1.5 ps-8 text-sm font-medium text-danger">
-              <BlockIcon className="mt-0.5 shrink-0" />
-              <span>{consentError}</span>
-            </p>
-          ) : null}
+  const uploadCard = (mode: "empty" | "error" | "reupload") => {
+    const lead = mode !== "reupload";
+    return (
+      <Card className="space-y-6" aria-labelledby="upload-title">
+        <div className="flex items-start gap-4">
+          <span
+            aria-hidden="true"
+            className="flex size-12 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-muted [&>svg]:size-6"
+          >
+            <FileTextIcon />
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 id="upload-title" className="font-serif text-2xl font-semibold text-balance text-ink">
+              {mode === "empty" && emptyNow ? t.emptyTitle : mode === "reupload" ? t.reuploadTitle : t.uploadTitle}
+            </h2>
+            {mode === "empty" ? <p className="max-w-[60ch] text-pretty text-muted">{t.emptyBody}</p> : null}
+          </div>
         </div>
 
-        <Button id="upload-resume" variant={lead ? "primary" : "secondary"} onClick={onUpload}>
-          {uploading ? <Spinner /> : null}
-          {t.uploadButton}
-        </Button>
-      </fieldset>
-
-      <div role="status" aria-live="polite" className="space-y-4 empty:hidden">
-        {uploading ? (
-          <Notice tone="info">
-            <span className="flex items-center gap-2">
-              <Spinner />
-              {t.working}
-            </span>
+        {noKey ? (
+          <Notice tone="warn" title={t.noKeyTitle}>
+            <p>{trialUsedUp ? en.trial.usedUpUploads : t.noKeyBody}</p>
+            <Link href="/app/key" className="inline-flex min-h-11 items-center gap-1 font-semibold text-brand underline underline-offset-4">
+              {trialUsedUp ? en.trial.addKey : t.noKeyLink}
+              <ChevronRightIcon className="rtl:-scale-x-100" />
+            </Link>
           </Notice>
         ) : null}
-        {uploadDone ? <Notice tone="ok">{t.done}</Notice> : null}
-      </div>
-      {uploadError ? (
-        <div id="upload-error" tabIndex={-1}>
-          <Notice tone="danger" role="alert">
-            {uploadError}
-          </Notice>
+
+        {onTrial && trial ? <p className="tabular font-medium">{en.trial.leftUploads(trial.uploadsLeft)}</p> : null}
+
+        <fieldset disabled={noKey || uploading || !ready} className="min-w-0 space-y-6 border-0 p-0">
+          <legend className="sr-only">{t.uploadTitle}</legend>
+          <DropZone
+            inputRef={fileInput}
+            file={file}
+            error={fileError}
+            disabled={noKey || uploading || !ready}
+            onFile={(f) => {
+              setFile(f);
+              setFileError(null);
+            }}
+          />
+
+          <div className="space-y-2">
+            <Checkbox
+              id="resume-consent"
+              checked={consent}
+              required
+              describedBy={consentError ? "resume-consent-error" : undefined}
+              onChange={(e) => {
+                setConsent(e.target.checked);
+                if (e.target.checked) setConsentError(null);
+              }}
+              label={
+                <>
+                  {llm ? en.consent.lead(providerLabel(llm.provider, providers)) : en.trial.consentLead}{" "}
+                  <Link href="/privacy" target="_blank" className="inline-block min-h-6 font-semibold text-brand underline underline-offset-4">
+                    {en.consent.linkText}
+                  </Link>
+                </>
+              }
+            />
+            {consentError ? (
+              <p id="resume-consent-error" className="flex items-start gap-1.5 ps-8 text-sm font-medium text-danger">
+                <BlockIcon className="mt-0.5 shrink-0" />
+                <span>{consentError}</span>
+              </p>
+            ) : null}
+          </div>
+
+          <Button id="upload-resume" variant={lead ? "primary" : "secondary"} onClick={onUpload}>
+            {uploading ? <Spinner /> : null}
+            {t.uploadButton}
+          </Button>
+        </fieldset>
+
+        <div role="status" aria-live="polite" className="space-y-4 empty:hidden">
+          {uploading ? (
+            <Notice tone="info">
+              <span className="flex items-center gap-2">
+                <Spinner />
+                {t.working}
+              </span>
+            </Notice>
+          ) : null}
+          {uploadDone ? <Notice tone="ok">{t.done}</Notice> : null}
         </div>
-      ) : null}
-    </Card>
-  );
+        {uploadError ? (
+          <div id="upload-error" tabIndex={-1}>
+            <Notice tone="danger" role="alert">
+              {uploadError}
+            </Notice>
+          </div>
+        ) : null}
+      </Card>
+    );
+  };
 
   /* ---------- Render ---------- */
 
@@ -349,7 +352,7 @@ export function ResumeView() {
             retryLabel={en.common.retry}
             onRetry={() => setNonce((n) => n + 1)}
           />
-          {uploadCard(true)}
+          {uploadCard("error")}
         </>
       ) : (
         <>
@@ -374,40 +377,42 @@ export function ResumeView() {
             </div>
           </Card>
 
-          {startedEmpty ? uploadCard(true) : null}
+          {startedEmpty ? uploadCard("empty") : null}
 
           <div
             style={{ "--facts-bar-h": `${barHeight}px` } as CSSProperties}
             // From md the save bar sticks to the bottom; every focusable below keeps clear of it.
-            className="space-y-8 md:[&_*]:scroll-mb-[calc(var(--facts-bar-h,80px)_+_32px)]"
+            className="space-y-8"
           >
-            <h2 id="facts-heading" tabIndex={-1} className="font-serif text-3xl font-semibold text-balance text-ink">
-              {t.factsTitle}
-            </h2>
+            <div className="space-y-8 md:[&_*]:scroll-mb-[calc(var(--facts-bar-h,80px)_+_32px)]">
+              <h2 id="facts-heading" tabIndex={-1} className="font-serif text-3xl font-semibold text-balance text-ink">
+                {t.factsTitle}
+              </h2>
 
-            <FactEditor facts={facts} onChange={onChange} announce={announce} />
+              <FactEditor facts={facts} onChange={onChange} announce={announce} />
 
-            {needStorage && !consentState.loading ? (
-              <div className="space-y-1 rounded-lg border border-line bg-surface-2 p-4 sm:p-6">
-                <p className="text-overline text-muted">{t.storageTitle}</p>
-                <Checkbox
-                  id="storage-consent"
-                  checked={storageAgreed}
-                  onChange={(e) => {
-                    setStorageAgreed(e.target.checked);
-                    if (e.target.checked) setSaveMessage(null);
-                  }}
-                  label={
-                    <>
-                      {en.consentStorage.lead}{" "}
-                      <Link href="/privacy" target="_blank" className="inline-block min-h-6 font-semibold text-brand underline underline-offset-4">
-                        {en.consent.linkText}
-                      </Link>
-                    </>
-                  }
-                />
-              </div>
-            ) : null}
+              {needStorage && !consentState.loading ? (
+                <div className="space-y-1 rounded-lg border border-line bg-surface-2 p-4 sm:p-6">
+                  <p className="text-overline text-muted">{t.storageTitle}</p>
+                  <Checkbox
+                    id="storage-consent"
+                    checked={storageAgreed}
+                    onChange={(e) => {
+                      setStorageAgreed(e.target.checked);
+                      if (e.target.checked) setSaveMessage(null);
+                    }}
+                    label={
+                      <>
+                        {en.consentStorage.lead}{" "}
+                        <Link href="/privacy" target="_blank" className="inline-block min-h-6 font-semibold text-brand underline underline-offset-4">
+                          {en.consent.linkText}
+                        </Link>
+                      </>
+                    }
+                  />
+                </div>
+              ) : null}
+            </div>
 
             {/* Save bar: in the flow on small screens, sticky at the bottom from md. */}
             <div ref={barRef} className="glass z-raised rounded-lg border border-line p-3 shadow-2 sm:px-4 md:sticky md:bottom-4">
@@ -443,7 +448,7 @@ export function ResumeView() {
             </div>
           </div>
 
-          {!startedEmpty ? uploadCard(false) : null}
+          {!startedEmpty ? uploadCard("reupload") : null}
         </>
       )}
 

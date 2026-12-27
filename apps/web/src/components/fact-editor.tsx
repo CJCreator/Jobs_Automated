@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Bullet, Education, Extra, Facts, Job, Skill, Source } from "@/lib/client/types";
 import { ConfirmBox, FactItem, FactSection, RemoveButton, snippet } from "@/components/resume/fact-parts";
+import { cn } from "@/components/ui/cn";
 import { PlusIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/feedback";
 import { Button, Field, Input, Textarea } from "@/components/ui/primitives";
@@ -335,8 +336,8 @@ export function FactEditor({ facts, onChange, announce }: Props) {
                 source={job.source}
                 heading={
                   <>
-                    {named ? <p className="mb-1 text-overline text-muted">{t.jobHeading(ji + 1)}</p> : null}
-                    <h3 className="font-serif text-xl font-semibold text-balance text-ink">{named || t.jobHeading(ji + 1)}</h3>
+                    <p className="mb-1 text-overline text-muted">{t.jobHeading(ji + 1)}</p>
+                    <h3 className={cn("font-serif text-xl font-semibold text-balance", named ? "text-ink" : "text-muted")}>{named || t.unnamed}</h3>
                   </>
                 }
                 footer={
@@ -451,9 +452,9 @@ export function FactEditor({ facts, onChange, announce }: Props) {
               source={e.source}
               heading={
                 <>
-                  {e.degree || e.school ? <p className="mb-1 text-overline text-muted">{t.eduHeading(i + 1)}</p> : null}
-                  <h3 className="font-serif text-xl font-semibold text-balance text-ink">
-                    {[e.degree, e.school].filter(Boolean).join(", ") || t.eduHeading(i + 1)}
+                  <p className="mb-1 text-overline text-muted">{t.eduHeading(i + 1)}</p>
+                  <h3 className={cn("font-serif text-xl font-semibold text-balance", e.degree || e.school ? "text-ink" : "text-muted")}>
+                    {[e.degree, e.school].filter(Boolean).join(", ") || t.unnamed}
                   </h3>
                 </>
               }
