@@ -63,10 +63,13 @@ function EmailField({ id, hint }: { id: string; hint?: string }) {
             aria-describedby={f.describedBy ? `${f.describedBy} ${messageId}` : messageId}
             className="peer lowercase user-invalid:border-danger user-invalid:not-disabled:hover:border-danger"
           />
-          <p id={messageId} className="invisible flex items-start gap-1.5 text-sm font-medium text-danger peer-user-invalid:visible">
-            <BlockIcon className="mt-0.5 shrink-0" />
-            <span>{t.emailError}</span>
-          </p>
+          {/* The wrapper stays visible, so a screen reader hears the message only when it shows. */}
+          <div id={messageId} className="peer-user-invalid:[&>p]:visible">
+            <p className="invisible flex items-start gap-1.5 text-sm font-medium text-danger">
+              <BlockIcon className="mt-0.5 shrink-0" />
+              <span>{t.emailError}</span>
+            </p>
+          </div>
         </>
       )}
     </Field>
