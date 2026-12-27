@@ -303,3 +303,20 @@ The orchestrator appends one line per merged task: task ID, task branch, advisor
     - seniority words "finance head", "team leader", "supervisor", "in-charge", "partner" and "controller";
     - accented look-alikes such as "sénior";
     - a phrase-valued attest for seniority words that appear in the user's own bullet.
+
+### Redesign workstream (ADR 0020, proposed)
+
+The owner asked for a full visual and interaction redesign on 2026-12-27. The build contract is `apps/web/docs/design-system.md`.
+
+Review: the orchestrator checked each diff for behaviour drift. Behaviour drift means key storage, the sign-out key clear, the fact gate, the erasure gates and the locked notice copy. The advisor reviewed the approach and the whole merged result, but did not review each diff. An independent diff review of `da0a367..HEAD` runs before the owner report.
+
+| Task | Branch | Verdict | Merge |
+|---|---|---|---|
+| RD-W0-A tokens, fonts, icons, primitives | `worktree-agent-a8308980…` | approve, with fixes at merge (manifest colours, font features) | `5539a2a`, `0a62dd1` |
+| RD-W0-B feedback, overlay, navigation, layout components | `worktree-agent-a02887d7…` | approve | `5535cb4` |
+| RD-W0-C quality harness (`npm run test:quality`) | `worktree-agent-a3e66f9b…` | approve | `193b231` |
+| RD-W1-E AI key and privacy | `worktree-agent-aee5b892…` | approve, with a fix at merge (the delete dialog uses the locked `deleteBody`, not a paraphrase) | `1ded1d1` |
+| RD-W1-B public pages and share image | `worktree-agent-a68c780a…` | approve | `29afeb7` |
+| RD-W1-D tailor and review | `worktree-agent-a4363767…` | approve | `4233a15` |
+| RD-W1-A shell and home | `worktree-agent-a7a3600b…` | approve | `886f57b` |
+| RD-W1-C resume and facts | `worktree-agent-abe7e52a…` | approve; the save bar is moved into the page flow in W2-A | `8017917` |

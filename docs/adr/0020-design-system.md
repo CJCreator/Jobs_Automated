@@ -1,8 +1,8 @@
 # 0020. Design system and app shell redesign
 
-- **Status:** Accepted
+- **Status:** Proposed (built on the redesign branch; three choices below await the owner)
 - **Date:** 2026-12-27
-- **Decided by:** the owner (redesign brief of 2026-12-27)
+- **Decided by:** open. The owner asked for the redesign (brief of 2026-12-27). The orchestrator chose the fonts, the mobile tab bar and the absence of a theme switch, and these need the owner's sign-off.
 
 ## Context
 
@@ -41,6 +41,12 @@ The owner asked for a full visual and interaction overhaul. Clarity and maintain
   - drag and drop.
 
   The tracker (ADR 0007) is where data tables will first appear.
+
+## Open for the owner
+
+1. **Fonts:** Inter and Source Serif 4, self-hosted. The alternative is to keep system fonts and drop two dependencies.
+2. **Mobile navigation:** a bottom tab bar replaces the hamburger menu.
+3. **Theme:** no in-app light or dark switch. A stored preference would mean amending the locked privacy notice and asking every user for consent again.
 
 ## Consequences
 
