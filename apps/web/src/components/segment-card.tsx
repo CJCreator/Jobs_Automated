@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
-import { Button, buttonClass, Card, Notice } from "@/components/ui/primitives";
+import { useToast } from "@/components/ui/feedback";
+import { CheckIcon } from "@/components/ui/icons";
+import { Button, buttonClass, Card, Notice, Skeleton } from "@/components/ui/primitives";
 import { en } from "@/i18n/en";
 
 const t = en.segment;
@@ -12,6 +14,22 @@ type Segment = "fresher" | "experienced" | "switcher";
 const IDS: Segment[] = ["fresher", "experienced", "switcher"];
 interface ProfileResponse {
   segment: Segment | null;
+}
+
+/** Same outer box as the loaded form, so nothing jumps when it arrives. */
+function SegmentSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-4">
+      <span className="sr-only">{en.common.loading}</span>
+      <Skeleton className="h-7 w-64 max-w-full" />
+      <Skeleton className="h-5 w-full max-w-[60ch]" />
+      <div className="grid gap-2 @xl:grid-cols-3">
+        {IDS.map((id) => (
+          <Skeleton key={id} className="h-24" />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function SegmentCard() {
@@ -23,7 +41,8 @@ export function SegmentCard() {
   const tipHeading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const focusAfter = useRef<"tip" | "radio" | null>(null);
-  const [message, setMessage] = useState<{ tone: "danger" | "info"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ tone: "danger" | "info" | "ok"; text: string } | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -48,7 +67,10 @@ export function SegmentCard() {
     if (where === "radio" && !editing) return;
     focusAfter.current = null;
     if (where === "tip") tipHeading.current?.focus();
-    else { const f = form.current; (f?.querySelector<HTMLInputElement>("input[type=radio]:checked") ?? f?.querySelector<HTMLInputElement>("input[type=radio]"))?.focus(); }
+    else {
+      const f = form.current;
+      (f?.querySelector<HTMLInputElement>("input[type=radio]:checked") ?? f?.querySelector<HTMLInputElement>("input[type=radio]"))?.focus();
+    }
   }, [editing, saved]);
 
   const save = async (next: Segment | null) => {
@@ -60,7 +82,10 @@ export function SegmentCard() {
       setPicked(d.segment);
       focusAfter.current = d.segment ? "tip" : null;
       setEditing(false);
-      setMessage({ tone: "info", text: d.segment ? t.saved : t.cleared });
+      const text = d.segment ? t.saved : t.cleared;
+      setMessage({ tone: "ok", text });
+      // The toast's live region announces it; the inline copy stays for anyone who missed the toast.
+      toast({ title: text, tone: "ok" });
     } catch (e) {
       setMessage({ tone: "danger", text: e instanceof ApiError ? e.message : t.failed });
     } finally {
@@ -68,25 +93,36 @@ export function SegmentCard() {
     }
   };
 
-  if (!loaded) return null;
-  const showTip = saved && !editing;
+  const showTip = loaded && saved && !editing;
 
   return (
-    <Card className="space-y-4" aria-labelledby="segment-title">
-      {showTip ? (
-        <div className="space-y-3">
-          <h2 id="segment-title" ref={tipHeading} tabIndex={-1} className="font-heading text-xl font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand">
-            {t.yours}: {t.options[saved].label}
-          </h2>
-          <p className="max-w-[65ch]">{t.tips[saved]}</p>
+    <Card className="@container" aria-labelledby="segment-title" aria-busy={!loaded || undefined}>
+      {!loaded ? (
+        <SegmentSkeleton />
+      ) : showTip ? (
+        <div className="flex flex-col gap-4">
+          <div>
+            <h2
+              id="segment-title"
+              ref={tipHeading}
+              tabIndex={-1}
+              className="rounded-xs font-serif text-xl font-semibold text-balance text-ink"
+            >
+              {t.yours}: {t.options[saved].label}
+            </h2>
+            <p className="mt-2 max-w-[65ch] text-ink">{t.tips[saved]}</p>
+          </div>
           <div className="flex flex-wrap gap-3">
             <Link href="/app/resume" className={buttonClass("primary")}>
               {t.tipLink}
             </Link>
-            <Button variant="secondary" onClick={() => {
+            <Button
+              variant="secondary"
+              onClick={() => {
                 focusAfter.current = "radio";
                 setEditing(true);
-              }}>
+              }}
+            >
               {t.change}
             </Button>
           </div>
@@ -94,34 +130,44 @@ export function SegmentCard() {
       ) : (
         <form
           ref={form}
-          className="space-y-4"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (picked) void save(picked);
           }}
         >
-          <fieldset className="space-y-3">
-            <legend id="segment-title" className="font-heading text-xl font-semibold">
+          <fieldset disabled={busy} className="min-w-0">
+            <legend id="segment-title" className="font-serif text-xl font-semibold text-balance text-ink">
               {t.title}
             </legend>
-            <p className="text-sm text-muted">{t.hint}</p>
-            {IDS.map((id) => (
-              <label key={id} className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="radio"
-                  name="segment"
-                  value={id}
-                  checked={picked === id}
-                  onChange={() => setPicked(id)}
-                  disabled={busy}
-                  className="mt-0.5 size-6 shrink-0"
-                />
-                <span>
-                  <span className="block font-medium">{t.options[id].label}</span>
-                  <span className="block text-sm text-muted">{t.options[id].detail}</span>
-                </span>
-              </label>
-            ))}
+            <p className="mt-2 max-w-[60ch] text-sm text-muted">{t.hint}</p>
+            <div className="mt-4 grid gap-2 @xl:grid-cols-3">
+              {IDS.map((id) => (
+                <label
+                  key={id}
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-line-strong bg-surface p-4 transition-colors duration-(--dur-1) hover:bg-surface-2 has-checked:border-brand has-checked:bg-brand-soft has-disabled:cursor-not-allowed has-disabled:border-line has-disabled:bg-surface-2 forced-colors:has-checked:outline-2 forced-colors:has-checked:outline-[Highlight]"
+                >
+                  <input
+                    type="radio"
+                    name="segment"
+                    value={id}
+                    checked={picked === id}
+                    onChange={() => setPicked(id)}
+                    aria-labelledby={`segment-${id}-label`}
+                    aria-describedby={`segment-${id}-detail`}
+                    className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed"
+                  />
+                  <span className="min-w-0">
+                    <span id={`segment-${id}-label`} className="block font-medium text-ink">
+                      {t.options[id].label}
+                    </span>
+                    <span id={`segment-${id}-detail`} className="block text-sm text-muted">
+                      {t.options[id].detail}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
           </fieldset>
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={!picked} loading={busy}>
@@ -142,16 +188,23 @@ export function SegmentCard() {
               </Button>
             ) : null}
             {saved ? (
-              <Button variant="secondary" onClick={() => void save(null)} disabled={busy}>
+              <Button variant="ghost" onClick={() => void save(null)} disabled={busy}>
                 {t.clear}
               </Button>
             ) : null}
           </div>
         </form>
       )}
+      {/* Errors are announced here; success is announced by the toast, so its inline copy is not a live region. */}
       <div role="status" aria-live="polite">
-        {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+        {message && message.tone !== "ok" ? <Notice tone={message.tone} className="mt-4">{message.text}</Notice> : null}
       </div>
+      {message?.tone === "ok" ? (
+        <p className="mt-4 flex items-center gap-2 text-sm font-medium text-ok">
+          <CheckIcon className="shrink-0" />
+          {message.text}
+        </p>
+      ) : null}
     </Card>
   );
 }
