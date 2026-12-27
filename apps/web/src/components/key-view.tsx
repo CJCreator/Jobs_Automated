@@ -86,7 +86,8 @@ export function KeyView() {
         setStatus({ where, tone: "ok", text: t.working(res.models.length) });
         return res;
       }
-      setStatus({ where, tone: "danger", text: t.notWorking(res.message), help: t.wrongKeyHelp });
+      // The help speaks of the key field, which only the form has.
+      setStatus({ where, tone: "danger", text: t.notWorking(res.message), help: where === "form" ? t.wrongKeyHelp : undefined });
     } catch (e) {
       // The request itself failed (network, rate limit): its message says what to do.
       setStatus({ where, tone: "danger", text: t.notWorking(e instanceof ApiError ? e.message : en.common.loadError) });

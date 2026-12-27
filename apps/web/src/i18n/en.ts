@@ -98,8 +98,8 @@ export const en = {
     },
     key: {
       title: "Your AI key",
-      intro: "Your key stays in this tab's memory for the visit. It is never saved in your browser or on our server.",
-      introSent: "It goes with each AI request so our server can call your provider, and is not logged.",
+      intro: "You pay your AI provider directly. Your key stays in this tab's memory only, so you enter it again each visit.",
+      introSent: "It goes with each AI request so our server can call your provider. It is never saved or logged.",
       privacyLink: "How your key is handled",
       addTitle: "Add a key",
       freeNote: "Google offers a free Gemini key, which is enough to try Rolewright.",

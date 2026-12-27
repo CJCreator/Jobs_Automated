@@ -10,7 +10,7 @@ const t = en.app.key;
 
 export default function KeyPage() {
   return (
-    <div className="mx-auto max-w-read space-y-8">
+    <div className="max-w-read space-y-8">
       <PageHeader
         overline={en.app.nav.key}
         title={t.title}

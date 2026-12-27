@@ -77,8 +77,10 @@ export default function PrivacyPage() {
               <DeleteAccount signOutAction={signOutAction} />
             </div>
           </div>
-          <DeleteResumeText />
         </Section>
+
+        {/* Outside the section: it brings its own h2. */}
+        <DeleteResumeText />
       </div>
     </div>
   );
