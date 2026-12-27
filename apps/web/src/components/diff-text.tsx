@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { cn } from "@/components/ui/cn";
 import { diffWords } from "@/lib/diff.mjs";
 import { en } from "@/i18n/en";
 
@@ -7,10 +8,11 @@ import { en } from "@/i18n/en";
  * and bold, wrapped in <del>/<ins>, and announced to screen readers, so the
  * meaning never depends on colour.
  */
-export function DiffText({ before, after }: { before: string; after: string }) {
+export function DiffText({ before, after, className }: { before: string; after: string; className?: string }) {
   const parts = diffWords(before, after);
   return (
-    <p className="leading-relaxed">
+    // Long unbroken tokens (URLs, tool names) wrap instead of pushing the card wider.
+    <p className={cn("text-base leading-relaxed text-pretty text-ink wrap-anywhere", className)}>
       {parts.map((part, i) => {
         if (part.type === "same") return <Fragment key={i}>{part.text}</Fragment>;
         const lead = part.text.match(/^\s*/)?.[0] ?? "";
