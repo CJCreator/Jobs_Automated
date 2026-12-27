@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { formatDate } from "@/lib/client/format";
-import { clearLlmKey, maskKey, setLlmKey, useLlmKey } from "@/lib/client/llm-key";
+import { clearLlmKey, getLlmKey, maskKey, setLlmKey, useLlmKey } from "@/lib/client/llm-key";
 import { providerLabel, useProviders } from "@/lib/client/providers";
 import { useTrial } from "@/lib/client/trial";
 import type { ModelOption, ProviderId, VerifyResponse } from "@/lib/client/types";
-import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
-import { Button, Card, Field, Input, Notice, Select, Spinner } from "@/components/ui/primitives";
+import { useToast } from "@/components/ui/feedback";
+import { ExternalLinkIcon, EyeIcon, EyeOffIcon } from "@/components/ui/icons";
+import { Tooltip } from "@/components/ui/overlay";
+import { Button, Card, Field, IconButton, Input, Notice, RadioCardGroup, Select } from "@/components/ui/primitives";
 import { en } from "@/i18n/en";
 
 const t = en.app.key;
@@ -20,21 +22,31 @@ interface Verified {
   recommended: string | null;
 }
 
+/** `where` says which card shows the message: the saved-key summary or the entry form. */
+interface Status {
+  where: "saved" | "form";
+  tone: "ok" | "danger" | "info";
+  text: string;
+  help?: string;
+}
+
 export function KeyView() {
   const { llm, ready } = useLlmKey();
   const { providers } = useProviders();
   const { trial } = useTrial();
+  const { toast } = useToast();
   const [provider, setProvider] = useState<ProviderId>("gemini");
   const [keyInput, setKeyInput] = useState("");
   const [show, setShow] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState<Status["where"] | null>(null);
+  const [replacing, setReplacing] = useState(false);
   const [verified, setVerified] = useState<Verified | null>(null);
   const [model, setModel] = useState("");
-  const [status, setStatus] = useState<{ tone: "ok" | "danger" | "info"; text: string } | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
 
-  // Saving or removing the key removes the button that was pressed. Send focus
-  // somewhere sensible instead of letting it fall to the top of the page.
+  // Saving, replacing or forgetting the key removes the control that was used.
+  // Send focus somewhere sensible instead of letting it fall to the top of the page.
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   useEffect(() => {
     if (!focusTarget) return;
@@ -48,6 +60,9 @@ export function KeyView() {
   const selected = providers.find((p) => p.id === provider) ?? providers[0];
   // A check only counts for the exact provider and key it was run on.
   const canSave = Boolean(verified && verified.provider === provider && verified.key === keyInput.trim());
+  const showForm = !llm || replacing;
+  // Cards up to four choices; a longer list reads better as a native select.
+  const asCards = providers.length <= 4;
 
   const reset = () => {
     setVerified(null);
@@ -55,25 +70,34 @@ export function KeyView() {
     setFieldError(null);
   };
 
-  const runCheck = async (p: ProviderId, key: string) => {
-    setChecking(true);
-    setStatus({ tone: "info", text: t.checking });
+  /** Drops everything typed into the form, the key included. */
+  const clearForm = () => {
+    setKeyInput("");
+    setShow(false);
+    reset();
+  };
+
+  const runCheck = async (where: Status["where"], p: ProviderId, key: string) => {
+    setChecking(where);
+    setStatus({ where, tone: "info", text: t.checking });
     try {
       const res = await api<VerifyResponse>("/api/keys/verify", { method: "POST", llmOverride: { provider: p, key } });
       if (res.ok) {
-        setStatus({ tone: "ok", text: t.working(res.models.length) });
+        setStatus({ where, tone: "ok", text: t.working(res.models.length) });
         return res;
       }
-      setStatus({ tone: "danger", text: t.notWorking(res.message) });
+      setStatus({ where, tone: "danger", text: t.notWorking(res.message), help: t.wrongKeyHelp });
     } catch (e) {
-      setStatus({ tone: "danger", text: t.notWorking(e instanceof ApiError ? e.message : en.common.loadError) });
+      // The request itself failed (network, rate limit): its message says what to do.
+      setStatus({ where, tone: "danger", text: t.notWorking(e instanceof ApiError ? e.message : en.common.loadError) });
     } finally {
-      setChecking(false);
+      setChecking(null);
     }
     return null;
   };
 
   const onCheck = async () => {
+    if (checking) return;
     const key = keyInput.trim();
     if (!key) {
       setFieldError(t.emptyKey);
@@ -81,7 +105,7 @@ export function KeyView() {
     }
     setFieldError(null);
     setVerified(null);
-    const res = await runCheck(provider, key);
+    const res = await runCheck("form", provider, key);
     if (res) {
       setVerified({ provider, key, models: res.models, recommended: res.recommended });
       setModel(res.recommended ?? res.models[0]?.id ?? "");
@@ -94,162 +118,225 @@ export function KeyView() {
     setKeyInput("");
     setVerified(null);
     setShow(false);
-    setStatus({ tone: "ok", text: t.saved });
+    setReplacing(false);
+    setStatus({ where: "saved", tone: "ok", text: t.saved });
     setFocusTarget("saved-key-title");
   };
 
   const onCheckSaved = async () => {
-    if (!llm) return;
-    const res = await runCheck(llm.provider, llm.key);
-    if (res) setLlmKey({ ...llm, verifiedAt: new Date().toISOString() });
+    if (!llm || checking) return;
+    const res = await runCheck("saved", llm.provider, llm.key);
+    // Never bring back a key that was forgotten or replaced while the check ran.
+    if (res && getLlmKey() === llm) setLlmKey({ ...llm, verifiedAt: new Date().toISOString() });
   };
 
-  const onRemove = () => {
+  const onReplace = () => {
+    clearForm();
+    setReplacing(true);
+    setFocusTarget("llm-key");
+  };
+
+  const onCancelReplace = () => {
+    clearForm();
+    setReplacing(false);
+    setFocusTarget("replace-key");
+  };
+
+  // Immediate and final: an undo would mean holding on to a key the user asked us to forget.
+  const onForget = () => {
     clearLlmKey();
+    clearForm();
+    setReplacing(false);
+    setStatus({ where: "form", tone: "info", text: t.removedNote });
+    toast({ tone: "ok", title: t.forgottenTitle, description: t.forgottenBody });
+    setFocusTarget("key-form-title");
+  };
+
+  const statusRegion = (where: Status["where"]) => {
+    const s = status?.where === where ? status : null;
+    return (
+      <div role="status" aria-live="polite">
+        {s ? (
+          <Notice tone={s.tone} title={s.help ? s.text : undefined}>
+            {s.help ?? s.text}
+          </Notice>
+        ) : null}
+      </div>
+    );
+  };
+
+  const chooseProvider = (p: ProviderId) => {
+    setProvider(p);
     reset();
-    setStatus({ tone: "info", text: t.removedNote });
-    setFocusTarget("provider");
   };
 
   return (
     <div className="space-y-8">
-      <div className="max-w-[65ch] space-y-3">
-        <p className="text-lg">{t.intro}</p>
-        <p className="text-muted">{t.freeNote}</p>
-      </div>
-
-      {ready && !llm && trial?.available ? (
-        <Card className="space-y-2" aria-labelledby="trial-title">
-          <h2 id="trial-title" className="font-heading text-2xl font-semibold">
-            {en.trial.keyTitle}
-          </h2>
-          <p>{en.trial.keyBody}</p>
-          <p className="font-medium">{trial.verified ? en.trial.left(trial.tailoringsLeft, trial.uploadsLeft) : en.trial.notVerified}</p>
-        </Card>
-      ) : null}
-
       {ready && llm ? (
-        <Card className="space-y-4" aria-labelledby="saved-key-title">
-          <h2 id="saved-key-title" tabIndex={-1} className="font-heading text-2xl font-semibold">
+        <Card className="@container space-y-4" role="group" aria-labelledby="saved-key-title">
+          <h2 id="saved-key-title" tabIndex={-1} className="font-serif text-2xl font-semibold text-ink">
             {t.savedTitle}
           </h2>
-          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
-            <dt className="font-semibold">{t.savedProvider}</dt>
-            <dd>{providerLabel(llm.provider, providers)}</dd>
-            <dt className="font-semibold">{t.savedModel}</dt>
-            <dd>{llm.model}</dd>
-            <dt className="font-semibold">{t.savedKey}</dt>
-            <dd className="font-mono">{maskKey(llm.key)}</dd>
+          <dl className="grid gap-4 @md:grid-cols-3">
+            <div className="min-w-0">
+              <dt className="text-overline text-muted">{t.savedProvider}</dt>
+              <dd className="mt-1 break-words font-medium">{providerLabel(llm.provider, providers)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-overline text-muted">{t.savedModel}</dt>
+              <dd className="mt-1 break-words font-medium">{llm.model}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-overline text-muted">{t.savedKey}</dt>
+              <dd className="tabular mt-1 break-all font-medium">{maskKey(llm.key)}</dd>
+            </div>
           </dl>
-          <p className="text-sm text-muted">{t.savedChecked(formatDate(llm.verifiedAt, true))}</p>
+          <p className="tabular text-sm text-muted">{t.savedChecked(formatDate(llm.verifiedAt, true))}</p>
           <div className="flex flex-wrap gap-3">
-            <Button variant="secondary" onClick={onCheckSaved} loading={checking}>
-              {checking ? <Spinner /> : null}
+            {replacing ? null : (
+              <Button id="replace-key" variant="secondary" onClick={onReplace}>
+                {t.replaceKey}
+              </Button>
+            )}
+            <Button variant="ghost" onClick={onCheckSaved} loading={checking === "saved"}>
               {t.checkAgain}
             </Button>
-            <Button variant="danger" onClick={onRemove} loading={checking}>
-              {t.removeKey}
+            <Button variant="ghost" onClick={onForget} loading={checking === "saved"}>
+              {t.forgetKey}
             </Button>
           </div>
+          {statusRegion("saved")}
         </Card>
       ) : null}
 
-      <Card className="space-y-5" aria-labelledby="key-form-title">
-        <h2 id="key-form-title" className="font-heading text-2xl font-semibold">
-          {llm ? t.replaceTitle : t.title}
-        </h2>
+      {showForm ? (
+        <Card className="space-y-6" role="group" aria-labelledby="key-form-title">
+          <h2 id="key-form-title" tabIndex={-1} className="font-serif text-2xl font-semibold text-ink">
+            {llm ? t.replaceTitle : t.addTitle}
+          </h2>
 
-        <Field id="provider" label={t.providerLabel}>
-          {(f) => (
-            <Select
-              id={f.id}
-              value={provider}
-              onChange={(e) => {
-                setProvider(e.target.value as ProviderId);
-                reset();
-              }}
-            >
-              {providers.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        {selected.keyUrl ? (
-          <p>
-            <a
-              href={selected.keyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block min-h-8 py-1 text-brand underline underline-offset-4"
-            >
-              {t.getKey(selected.label)}
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          </p>
-        ) : null}
-
-        <Field id="llm-key" label={t.keyLabel} hint={selected.keyHint ? `${t.keyHelp} ${selected.keyHint}.` : t.keyHelp} error={fieldError}>
-          {(f) => (
-            <div className="flex gap-2">
-              <Input
-                id={f.id}
-                type={show ? "text" : "password"}
-                autoComplete="new-password"
-                data-1p-ignore
-                data-lpignore="true"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                value={keyInput}
-                aria-describedby={f.describedBy}
-                aria-invalid={f.invalid || undefined}
-                onChange={(e) => {
-                  setKeyInput(e.target.value);
-                  reset();
-                }}
+          <div className="space-y-2">
+            {asCards ? (
+              <RadioCardGroup
+                name="provider"
+                legend={t.providerLabel}
+                options={providers.map((p) => ({ value: p.id, label: p.label }))}
+                value={provider}
+                onChange={chooseProvider}
               />
-              <Button variant="secondary" onClick={() => setShow((v) => !v)} className="shrink-0">
-                {show ? <EyeOffIcon /> : <EyeIcon />}
-                {show ? t.hide : t.show}
+            ) : (
+              <Field id="provider" label={t.providerLabel}>
+                {(f) => (
+                  <Select id={f.id} value={provider} onChange={(e) => chooseProvider(e.target.value as ProviderId)}>
+                    {providers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            )}
+            <p className="text-sm text-muted">{t.freeNote}</p>
+            {/* Always takes its line, so picking a provider without a link moves nothing. */}
+            <p className="min-h-8 pointer-coarse:min-h-11">
+              {selected.keyUrl ? (
+                <a
+                  href={selected.keyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-8 items-center gap-2 py-1 text-brand underline underline-offset-4 pointer-coarse:min-h-11"
+                >
+                  {t.getKey(selected.label)}
+                  <ExternalLinkIcon />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : null}
+            </p>
+          </div>
+
+          <Field id="llm-key" label={t.keyLabel} hint={selected.keyHint ? `${t.keyHelp} ${selected.keyHint}.` : t.keyHelp} error={fieldError}>
+            {(f) => (
+              <div className="flex gap-2">
+                <Input
+                  id={f.id}
+                  type={show ? "text" : "password"}
+                  inputMode="text"
+                  // "new-password" and the ignore flags keep password managers from filling or saving the key.
+                  autoComplete="new-password"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={keyInput}
+                  aria-describedby={f.describedBy}
+                  aria-invalid={f.invalid || undefined}
+                  className="min-w-0"
+                  onChange={(e) => {
+                    setKeyInput(e.target.value);
+                    reset();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void onCheck();
+                  }}
+                />
+                <Tooltip content={show ? t.hide : t.show}>
+                  <IconButton label={show ? t.hide : t.show} aria-pressed={show} variant="secondary" onClick={() => setShow((v) => !v)}>
+                    {show ? <EyeOffIcon /> : <EyeIcon />}
+                  </IconButton>
+                </Tooltip>
+              </div>
+            )}
+          </Field>
+
+          <div className="flex flex-wrap gap-3">
+            {/* One primary per card: once the key is verified, saving it takes over. */}
+            <Button id="check-key" variant={canSave ? "secondary" : "primary"} onClick={onCheck} loading={checking === "form"}>
+              {t.check}
+            </Button>
+            {llm ? (
+              <Button variant="ghost" onClick={onCancelReplace}>
+                {t.cancelReplace}
+              </Button>
+            ) : null}
+          </div>
+
+          {statusRegion("form")}
+
+          {verified && canSave ? (
+            <div className="space-y-4 border-t border-line pt-6">
+              <Field id="model" label={t.modelLabel}>
+                {(f) => (
+                  <Select id={f.id} value={model} onChange={(e) => setModel(e.target.value)}>
+                    {verified.models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                        {m.id === verified.recommended ? ` (${t.modelRecommended})` : ""}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <Button id="save-key" onClick={onSave} disabled={!model}>
+                {t.saveButton}
               </Button>
             </div>
+          ) : (
+            <p className="text-sm text-muted">{t.keyRequiredHint}</p>
           )}
-        </Field>
+        </Card>
+      ) : null}
 
-        <Button id="check-key" onClick={onCheck} loading={checking}>
-          {checking ? <Spinner /> : null}
-          {t.check}
-        </Button>
-
-        <div role="status" aria-live="polite">
-          {status ? <Notice tone={status.tone}>{status.text}</Notice> : null}
-        </div>
-
-        {verified && canSave ? (
-          <div className="space-y-4 border-t border-line pt-5">
-            <Field id="model" label={t.modelLabel}>
-              {(f) => (
-                <Select id={f.id} value={model} onChange={(e) => setModel(e.target.value)}>
-                  {verified.models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                      {m.id === verified.recommended ? ` (${t.modelRecommended})` : ""}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-            <Button id="save-key" onClick={onSave} disabled={!model}>
-              {t.saveButton}
-            </Button>
-          </div>
-        ) : (
-          <p className="text-sm text-muted">{t.keyRequiredHint}</p>
-        )}
-      </Card>
+      {/* Below the form: it loads late, and nothing already on screen should move. */}
+      {ready && !llm && trial?.available ? (
+        <Notice tone="info" title={en.trial.keyTitle}>
+          <p>{en.trial.keyBody}</p>
+          <p className="tabular mt-2 font-medium">
+            {trial.verified ? en.trial.left(trial.tailoringsLeft, trial.uploadsLeft) : en.trial.notVerified}
+          </p>
+        </Notice>
+      ) : null}
     </div>
   );
 }
