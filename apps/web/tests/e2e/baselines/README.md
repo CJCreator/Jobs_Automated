@@ -26,7 +26,11 @@ machine image: fonts, GPU and Chromium version move anti-aliasing.
   `/sign-in` renders with placeholder Google and email settings; nothing is submitted.
   `QUALITY_DEV=1` uses `next dev` instead (it hides the dev badge; its numbers do not count).
 - **AI key:** it lives only in page memory, so screens opened by URL show the no-key state.
-  States reached by interaction (a saved key, a new tailoring, errors, dialogs) are not covered.
+  `/app/tailor` therefore shows only its "Add your AI key" gate (not the form), and `/app/resume`
+  shows the upload gated the same way. States reached by interaction (a saved key, the tailor form,
+  errors, dialogs) are not covered.
+- **Sticky and fixed bars** appear in full-page screenshots where they sit in the first viewport,
+  so they cover content further down the image. This is deterministic.
 - **Zoom:** the 320px viewport is the equivalent of 1280px at 400% zoom. Text-only zoom is the
   separate 200% root font size run.
 - **Chromium:** `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`, else `/opt/pw-browsers/chromium`.
