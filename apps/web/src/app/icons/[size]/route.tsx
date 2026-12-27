@@ -11,7 +11,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ siz
   if (!SIZES.has(size)) return new Response("Not found", { status: 404 });
   const px = Number(size);
 
-  // The "R" sits well inside the centre of the square, so a maskable crop keeps it.
+  // The "R" and the line under it (the mark an added word gets in a diff) sit well
+  // inside the centre of the square, so a maskable crop keeps them.
   return new ImageResponse(
     (
       <div
@@ -19,15 +20,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ siz
           width: "100%",
           height: "100%",
           display: "flex",
+          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
           background: BRAND,
           color: BRAND_INK,
-          fontSize: px * 0.6,
-          fontWeight: 700,
         }}
       >
-        R
+        <div style={{ display: "flex", fontSize: px * 0.52, lineHeight: 1, fontWeight: 700 }}>R</div>
+        <div style={{ display: "flex", width: px * 0.32, height: px * 0.04, marginTop: px * 0.05, background: BRAND_INK }} />
       </div>
     ),
     {

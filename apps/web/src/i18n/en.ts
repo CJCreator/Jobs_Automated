@@ -22,9 +22,12 @@ export const en = {
     added: "added",
   },
   landing: {
+    overline: "For job seekers in India",
     headline: "Tailor your resume to each job, and keep every line true",
     lead: "Rolewright rewords the lines you already wrote so they speak to a job description. Every change is checked against facts you confirmed yourself.",
     signIn: "Sign in",
+    start: "Sign in to start",
+    seeHow: "See how it works",
     stepsTitle: "How it works",
     steps: [
       { title: "Add your facts", body: "Upload your resume as a PDF. We read it and list what it says. You confirm each fact, or fix it." },
@@ -45,6 +48,8 @@ export const en = {
     exampleAfter: "Resolved customer queries about failed payments and refunds.",
     exampleOk: "Checked against your facts",
     exampleBlocked: "Not in your facts",
+    exampleBlockedBefore: "Helped new joiners learn the ticketing process.",
+    exampleBlockedAfter: "Trained 12 new joiners on the ticketing process.",
     exampleBlockedNote: "A line that adds a figure or a name you never confirmed, such as a bigger team size or a tool you have not used, is held back until you confirm it or reword it.",
   },
   signIn: {
@@ -61,7 +66,8 @@ export const en = {
     back: "Back to the home page",
     or: "or",
     failedTitle: "We could not sign you in",
-    failedBody: "Check the details and try again. If it keeps happening, try another sign-in method.",
+    failedBody: "Check the details and try again. After several tries, wait a few minutes first. If it keeps happening, try another sign-in method.",
+    emailError: "Enter an address like name@example.com.",
   },
   app: {
     nav: {
@@ -464,7 +470,7 @@ export const en = {
     body: "If that address can sign in, a link is on its way. The link signs you in on the device where you open it.",
     delay: "The link can take a few minutes to arrive. Look in your spam folder too.",
     limited: "Sign-in requests are limited, so asking for several links in a row may not send more. Wait a few minutes before you try again.",
-    back: "Back to sign in",
+    back: "Use a different email",
   },
   // P2-2
   dataExport: {
