@@ -252,11 +252,21 @@ Minimum target size is 44×44px for primary controls on touch, through `min-h-11
 - **Wayfinding.**
   - Every app page opens with a PageHeader whose overline names the section.
   - Detail pages (`/app/tailor/[id]`) show a breadcrumb: Home › Tailor › {job title}.
-  - Browser back always works, because all state that matters lives in the URL (tailoring id, `?tab=`).
+  - Browser back always works, because all state that matters lives in the URL (tailoring id, the review filter `?filter=`).
 - **Keyboard.**
   - The skip link comes first.
-  - `g` then `h`, `r`, `t`, `k` or `p` jumps to a destination. This is only active when focus is not in a text field. It is listed in the account menu under "Keyboard shortcuts" and announced with `aria-keyshortcuts` on the links.
-  - On the review screen, `j`/`k` move between suggestions and `a`/`r` accept or reject the focused card. Accept stays disabled on blocked cards, exactly as the button is.
+  - `g` then `h`, `r`, `t`, `k` or `p` jumps to a destination. This is only active when focus is not in a text field. It is listed in the account menu under "Keyboard shortcuts". No `aria-keyshortcuts`, because ARIA cannot express a key sequence.
+  - On the review screen, `j`/`k` move between suggestions and `a`/`r` accept or reject the focused card. These keys work only while focus is inside the suggestion list. Accept stays disabled on blocked cards, exactly as the button is.
+  - All character-key shortcuts can be turned off in the account menu (WCAG 2.1.4). The switch is held in memory only.
+
+## 9a. As built (deviations from the plan above)
+
+- **Two `<nav aria-label="Main">` elements.** The header's `backdrop-filter` makes it the containing block for fixed children, so the tab bar cannot live inside it. `display:none` keeps exactly one nav in the accessibility tree at each width.
+- **Resume save bar in normal flow.** A sticky bar hid tall auto-growing textareas when they had focus. The progress meter at the top is the goal-gradient anchor.
+- **No global "Confirm all" on resume.** The per-section confirm-all buttons keep their skip logic and announcements.
+- **Built but not yet used by any screen:** `Tabs`, `Sheet`, `Breadcrumbs` (used on review only), `Kbd` (shortcut hints). They are kept for the tracker (ADR 0007).
+- **Privacy screen has no `PageHeader`.** The locked `PrivacyNotice` renders the page's h1.
+- **Fonts.** The fontsource latin subsets carry no `cv11`/`ss03` and no ₹ glyph, so ₹ renders in the system fallback.
 
 ## 10. Copy rules
 
