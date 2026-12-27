@@ -1,4 +1,5 @@
-// A handful of inline icons. Always paired with real text, so each is aria-hidden.
+// Inline icons on a 24 grid with a 1.75 stroke (docs/design-system.md section 7).
+// Each is aria-hidden: pair it with real text or an aria-label on the control.
 
 import type { SVGProps } from "react";
 
@@ -6,11 +7,11 @@ function Svg(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="1.1em"
-      height="1.1em"
+      width="1.125em"
+      height="1.125em"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -74,6 +75,105 @@ export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
 export const UndoIcon = (p: SVGProps<SVGSVGElement>) => (
   <Svg {...p}>
     <path d="M9 14L4 9l5-5" />
-    <path d="M4 9h9a7 7 0 010 14h-2" transform="translate(0 -3)" />
+    <path d="M4 9h10a6 6 0 010 12h-3" />
   </Svg>
 );
+export const HomeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M4 11l8-7 8 7" />
+    <path d="M6 9.5V20h12V9.5" />
+    <path d="M10 20v-5h4v5" />
+  </Svg>
+);
+export const FileTextIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M14 3H6v18h12V7z" />
+    <path d="M14 3v4h4M9 12h6M9 16h6" />
+  </Svg>
+);
+export const SparkleIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M11 4l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2 5.5-2z" />
+    <path d="M19 3v4M17 5h4" />
+  </Svg>
+);
+export const KeyIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="M11 12l9-9M16 7l3 3M14 9l2 2" />
+  </Svg>
+);
+export const ShieldIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M12 3l8 3v6c0 4.5-3.2 7.700-8 9-4.800-1.300-8-4.500-8-9V6z" />
+  </Svg>
+);
+export const ChevronDownIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M6 9l6 6 6-6" />
+  </Svg>
+);
+export const ChevronRightIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M9 6l6 6-6 6" />
+  </Svg>
+);
+export const ArrowLeftIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Svg>
+);
+export const UploadIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M12 15V4M7 9l5-5 5 5" />
+    <path d="M4 15v5h16v-5" />
+  </Svg>
+);
+export const DownloadIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M12 4v11M7 10l5 5 5-5" />
+    <path d="M4 15v5h16v-5" />
+  </Svg>
+);
+export const SearchIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M16 16l4.5 4.5" />
+  </Svg>
+);
+export const LogOutIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M10 4H5v16h5" />
+    <path d="M10 12h10M16 8l4 4-4 4" />
+  </Svg>
+);
+export const PencilIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M4 20l1-4L16 5l3 3L8 19z" />
+    <path d="M14 7l3 3" />
+  </Svg>
+);
+export const ExternalLinkIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M14 4h6v6M20 4l-9 9" />
+    <path d="M18 14v6H4V6h6" />
+  </Svg>
+);
+export const KeyboardIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <rect x="3" y="6" width="18" height="12" rx="2" />
+    <path d="M7 10v.01M12 10v.01M17 10v.01M8 14h8" />
+  </Svg>
+);
+export const CircleIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+  </Svg>
+);
+export const CircleDotIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="3" fill="currentColor" />
+  </Svg>
+);
+export const XIcon = CloseIcon;

@@ -26,7 +26,7 @@ Use `brand` only for the primary action, the current location, focus and links. 
 | `surface-3` | `oklch(100% 0 0)` | `oklch(27.5% 0.018 280)` | popovers, dialogs, toasts (elevation 3) |
 | `ink` | `oklch(22% 0.018 280)` | `oklch(94% 0.008 280)` | body text |
 | `muted` | `oklch(46% 0.018 280)` | `oklch(74% 0.014 280)` | secondary text (AA on `bg`, `surface` and `surface-2`) |
-| `subtle` | `oklch(58% 0.016 280)` | `oklch(62% 0.014 280)` | placeholder and decorative only; never the only carrier of information |
+| `subtle` | `oklch(55% 0.016 280)` | `oklch(66% 0.014 280)` | placeholder and decorative only (AA on `bg` and `surface`); never the only carrier of information |
 | `line` | `oklch(90.5% 0.012 85)` | `oklch(31% 0.016 280)` | hairline dividers, card borders |
 | `line-strong` | `oklch(60% 0.016 280)` | `oklch(56% 0.016 280)` | input and checkbox borders (≥3:1 against the surface, WCAG 1.4.11) |
 | `brand` | `oklch(40% 0.15 275)` | `oklch(76% 0.11 275)` | primary action, links, focus, current nav |

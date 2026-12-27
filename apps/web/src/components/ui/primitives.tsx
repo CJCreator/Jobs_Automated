@@ -1,7 +1,9 @@
 // Small UI primitives shared by every screen. No UI library.
 
+import { Children, isValidElement } from "react";
 import type {
   ButtonHTMLAttributes,
+  ComponentPropsWithRef,
   HTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
@@ -9,29 +11,39 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 import { cn } from "./cn";
-import { AlertIcon, BlockIcon, CheckIcon, InfoIcon } from "./icons";
+import { AlertIcon, BlockIcon, CheckIcon, InfoIcon, XIcon } from "./icons";
 
 /* ---------- Button ---------- */
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "link";
+type ButtonSize = "sm" | "md" | "lg";
 
+// `not-disabled:` rather than `enabled:`, because buttonClass also styles links.
 const buttonBase =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 min-w-6";
+  "relative inline-flex min-w-8 items-center justify-center gap-2 rounded-md border text-center font-semibold transition-[color,background-color,border-color,scale] ease-out [&>svg]:size-5 [&>svg]:shrink-0 motion-safe:not-disabled:active:scale-[0.97] disabled:cursor-not-allowed";
+// Disabled uses its own pair (muted on surface-2, checked for AA) instead of opacity.
+const disabledFill = "disabled:border-line disabled:bg-surface-2 disabled:text-muted disabled:shadow-none";
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "btn-fill bg-brand text-brand-ink hover:opacity-90 border border-transparent",
-  secondary: "bg-surface text-ink border border-line hover:bg-brand-soft",
-  ghost: "bg-transparent text-brand hover:bg-brand-soft border border-transparent",
-  danger: "btn-fill bg-danger text-danger-ink border border-transparent hover:opacity-90",
+  primary: cn("border-transparent bg-brand text-brand-ink not-disabled:hover:bg-brand-hover", disabledFill),
+  secondary: cn("border-line-strong bg-surface text-ink not-disabled:hover:bg-surface-2", disabledFill),
+  ghost: "border-transparent bg-transparent text-brand not-disabled:hover:bg-brand-soft disabled:text-muted",
+  danger: cn("border-transparent bg-danger text-danger-ink not-disabled:hover:brightness-90", disabledFill),
+  link: "border-transparent text-brand underline underline-offset-4 not-disabled:hover:decoration-2 disabled:text-muted",
 };
-const buttonSizes = { md: "min-h-11 px-4 py-2 text-base", sm: "min-h-8 px-3 py-1 text-sm" };
+const buttonSizes: Record<ButtonSize, string> = {
+  sm: "min-h-8 py-1 text-sm pointer-coarse:min-h-11",
+  md: "min-h-11 py-2 text-base",
+  lg: "min-h-12 py-3 text-base",
+};
+const buttonPadding: Record<ButtonSize, string> = { sm: "px-3", md: "px-4", lg: "px-6" };
 
-export function buttonClass(variant: ButtonVariant = "primary", size: "md" | "sm" = "md", extra?: string) {
-  return cn(buttonBase, buttonVariants[variant], buttonSizes[size], extra);
+export function buttonClass(variant: ButtonVariant = "primary", size: ButtonSize = "md", extra?: string) {
+  return cn(buttonBase, buttonVariants[variant], buttonSizes[size], variant === "link" ? "px-1" : buttonPadding[size], extra);
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
-  size?: "md" | "sm";
+  size?: ButtonSize;
   /**
    * Work is in progress. Unlike `disabled`, the button stays focusable, so a
    * keyboard user who pressed it is not thrown to the top of the page when the
@@ -40,15 +52,53 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
-export function Button({ variant = "primary", size = "md", className, type = "button", loading, onClick, ...rest }: ButtonProps) {
+export function Button({ variant = "primary", size = "md", className, type = "button", loading, onClick, children, ...rest }: ButtonProps) {
+  // A caller may already render its own leading <Spinner />. Otherwise one is
+  // laid over the label, which stays in place (and in the accessible name), so
+  // the width does not change.
+  const overlay = Boolean(loading) && !Children.toArray(children).some((c) => isValidElement(c) && c.type === Spinner);
   return (
     <button
       type={type}
       aria-disabled={loading || undefined}
+      aria-busy={loading || undefined}
       onClick={loading ? (e) => e.preventDefault() : onClick}
-      className={buttonClass(variant, size, cn(loading && "cursor-progress opacity-70", className))}
+      className={buttonClass(variant, size, cn(loading && "cursor-progress", className))}
       {...rest}
-    />
+    >
+      {overlay ? (
+        <>
+          <span className="inline-flex items-center gap-2 opacity-0 [&>svg]:size-5 [&>svg]:shrink-0">{children}</span>
+          <span className="absolute inset-0 flex items-center justify-center">
+            <Spinner />
+          </span>
+        </>
+      ) : (
+        children
+      )}
+    </button>
+  );
+}
+
+/** A square button holding only an icon; `label` is its accessible name. */
+export function IconButton({
+  label,
+  children,
+  variant = "ghost",
+  size = "md",
+  className,
+  type = "button",
+  ...rest
+}: Omit<ComponentPropsWithRef<"button">, "aria-label"> & {
+  label: string;
+  variant?: ButtonVariant;
+  size?: "sm" | "md";
+}) {
+  const box = size === "sm" ? "size-8 pointer-coarse:size-11" : "size-11";
+  return (
+    <button type={type} aria-label={label} className={cn(buttonBase, buttonVariants[variant], box, "shrink-0", className)} {...rest}>
+      {children}
+    </button>
   );
 }
 
@@ -56,7 +106,7 @@ export function Button({ variant = "primary", size = "md", className, type = "bu
 
 export function Label({ htmlFor, children, className }: { htmlFor: string; children: ReactNode; className?: string }) {
   return (
-    <label htmlFor={htmlFor} className={cn("block font-semibold text-ink", className)}>
+    <label htmlFor={htmlFor} className={cn("block font-medium text-ink", className)}>
       {children}
     </label>
   );
@@ -91,7 +141,7 @@ export function Field({
     <div className={cn("space-y-1.5", className)}>
       <Label htmlFor={id}>{label}</Label>
       {hint ? (
-        <p id={hintId} className="text-sm text-muted">
+        <p id={hintId} className="max-w-[60ch] text-sm text-muted">
           {hint}
         </p>
       ) : null}
@@ -107,28 +157,18 @@ export function Field({
 }
 
 const controlClass =
-  "block w-full rounded-lg border bg-surface px-3 py-2 text-base text-ink placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60";
+  "block w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-base text-ink transition-colors placeholder:text-subtle not-disabled:hover:border-muted aria-invalid:border-danger aria-invalid:not-disabled:hover:border-danger disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-2 disabled:text-muted";
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      className={cn(controlClass, "min-h-11", rest["aria-invalid"] ? "border-danger" : "border-line", className)}
-      {...rest}
-    />
-  );
+  return <input className={cn(controlClass, "min-h-11", className)} {...rest} />;
 }
 
 export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return (
-    <textarea
-      className={cn(controlClass, "min-h-24 leading-relaxed", rest["aria-invalid"] ? "border-danger" : "border-line", className)}
-      {...rest}
-    />
-  );
+  return <textarea className={cn(controlClass, "min-h-24 leading-relaxed", className)} {...rest} />;
 }
 
 export function Select({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(controlClass, "min-h-11", "border-line", className)} {...rest} />;
+  return <select className={cn(controlClass, "min-h-11", className)} {...rest} />;
 }
 
 /* ---------- Checkbox ---------- */
@@ -145,18 +185,75 @@ export function Checkbox({
   describedBy?: string;
 }) {
   return (
-    <div className={cn("flex items-start gap-3", className)}>
+    <div className={cn("flex min-h-11 items-start gap-3", className)}>
       <input
         id={id}
         type="checkbox"
         aria-describedby={describedBy}
-        className="mt-0.5 size-6 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed"
+        className="mt-3 size-5 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed"
         {...rest}
       />
-      <label htmlFor={id} className="cursor-pointer leading-snug">
+      <label htmlFor={id} className="min-w-0 cursor-pointer py-2.5 leading-normal">
         {label}
       </label>
     </div>
+  );
+}
+
+/* ---------- RadioCardGroup ---------- */
+
+export function RadioCardGroup<T extends string>({
+  name,
+  legend,
+  options,
+  value,
+  onChange,
+  className,
+}: {
+  name: string;
+  legend: ReactNode;
+  options: readonly { value: T; label: ReactNode; description?: ReactNode }[];
+  value: T | null | undefined;
+  onChange: (value: T) => void;
+  className?: string;
+}) {
+  return (
+    <fieldset className={cn("min-w-0", className)}>
+      <legend className="mb-2 font-medium text-ink">{legend}</legend>
+      <div className="grid gap-2">
+        {options.map((option) => {
+          const id = `${name}-${option.value}`;
+          return (
+            <label
+              key={option.value}
+              data-radio-card=""
+              className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border border-line-strong bg-surface p-4 transition-colors hover:bg-surface-2 has-checked:border-brand has-checked:bg-brand-soft has-disabled:cursor-not-allowed has-disabled:border-line has-disabled:bg-surface-2"
+            >
+              <input
+                type="radio"
+                name={name}
+                value={option.value}
+                checked={value === option.value}
+                onChange={() => onChange(option.value)}
+                aria-labelledby={`${id}-label`}
+                aria-describedby={option.description ? `${id}-description` : undefined}
+                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand"
+              />
+              <span className="min-w-0">
+                <span id={`${id}-label`} className="block font-medium text-ink">
+                  {option.label}
+                </span>
+                {option.description ? (
+                  <span id={`${id}-description`} className="block text-sm text-muted">
+                    {option.description}
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 
@@ -167,24 +264,74 @@ const toneClass: Record<Tone, string> = {
   ok: "bg-ok-soft text-ok border-ok",
   warn: "bg-warn-soft text-warn border-warn",
   danger: "bg-danger-soft text-danger border-danger",
-  neutral: "bg-surface text-muted border-line",
+  neutral: "bg-surface-2 text-muted border-line",
   brand: "bg-brand-soft text-brand border-brand",
 };
 
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
   const icon = tone === "ok" ? <CheckIcon /> : tone === "warn" ? <AlertIcon /> : tone === "danger" ? <BlockIcon /> : null;
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-semibold", toneClass[tone], className)}>
+    <span className={cn("inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-sm font-semibold", toneClass[tone], className)}>
       {icon}
       {children}
     </span>
   );
 }
 
+/** A tag that can be shown as selected, removed, or both. */
+export function Chip({
+  children,
+  onRemove,
+  removeLabel,
+  selected,
+  className,
+}: {
+  children: ReactNode;
+  onRemove?: () => void;
+  /** Name of the remove button. Needed when `children` is not plain text. */
+  removeLabel?: string;
+  selected?: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      data-selected={selected || undefined}
+      className={cn(
+        "inline-flex min-h-8 items-center gap-1 rounded-full border py-0.5 text-sm font-medium",
+        onRemove ? "ps-3 pe-0.5" : "px-3",
+        selected ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink",
+        className,
+      )}
+    >
+      {selected ? <CheckIcon /> : null}
+      <span className="min-w-0">{children}</span>
+      {onRemove ? (
+        <IconButton
+          label={removeLabel ?? (typeof children === "string" ? `Remove ${children}` : "Remove")}
+          size="sm"
+          onClick={onRemove}
+          className="rounded-full!"
+        >
+          <XIcon />
+        </IconButton>
+      ) : null}
+    </span>
+  );
+}
+
 /* ---------- Card ---------- */
 
-export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-xl border border-line bg-surface p-5 sm:p-6", className)} {...rest} />;
+type CardVariant = "flat" | "raised" | "interactive";
+const cardVariants: Record<CardVariant, string> = {
+  flat: "",
+  raised: "shadow-1",
+  // For a card holding one link stretched over it with after:absolute after:inset-0.
+  interactive:
+    "relative shadow-1 transition-[box-shadow,translate] duration-(--dur-2) ease-out hover:shadow-2 motion-safe:hover:-translate-y-px",
+};
+
+export function Card({ variant = "raised", className, ...rest }: HTMLAttributes<HTMLDivElement> & { variant?: CardVariant }) {
+  return <div className={cn("rounded-lg border border-line bg-surface p-4 sm:p-6", cardVariants[variant], className)} {...rest} />;
 }
 
 /* ---------- Notice ---------- */
@@ -218,7 +365,7 @@ export function Notice({
 }) {
   const Icon = tone === "ok" ? CheckIcon : tone === "info" ? InfoIcon : tone === "warn" ? AlertIcon : BlockIcon;
   return (
-    <div role={role} className={cn("flex gap-3 rounded-lg border-s-4 border p-4", noticeClass[tone], className)}>
+    <div role={role} className={cn("flex gap-3 rounded-md border border-s-4 p-4", noticeClass[tone], className)}>
       <Icon className={cn("mt-1 shrink-0", noticeIconClass[tone])} />
       <div className="min-w-0 space-y-1">
         {title ? <p className="font-semibold">{title}</p> : null}
@@ -267,7 +414,7 @@ export function ErrorBlock({ message, retryLabel, onRetry }: { message: string; 
 
 export function PageTitle({ children, id }: { children: ReactNode; id?: string }) {
   return (
-    <h1 id={id} tabIndex={-1} className="font-heading text-3xl font-semibold text-ink sm:text-4xl">
+    <h1 id={id} tabIndex={-1} className="font-heading text-3xl font-semibold text-ink">
       {children}
     </h1>
   );
