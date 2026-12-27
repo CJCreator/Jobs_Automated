@@ -148,7 +148,8 @@ export function KeyView() {
     clearLlmKey();
     clearForm();
     setReplacing(false);
-    setStatus({ where: "form", tone: "info", text: t.removedNote });
+    // One announcement: the toast. The form coming back shows the key is gone.
+    setStatus(null);
     toast({ tone: "ok", title: t.forgottenTitle, description: t.forgottenBody });
     setFocusTarget("key-form-title");
   };

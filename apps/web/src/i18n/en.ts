@@ -155,7 +155,6 @@ export const en = {
       forgottenTitle: "Key forgotten",
       forgottenBody: "It is no longer held in this tab.",
       wrongKeyHelp: "Check that the provider you picked matches your key, then copy the key again and paste it here.",
-      removedNote: "Key removed.",
       replaceTitle: "Replace the key for this visit",
       emptyKey: "Paste a key first.",
     },
@@ -484,6 +483,8 @@ export const en = {
     accountMenu: "Account menu",
     shortcuts: "Keyboard shortcuts",
     shortcutsHint: "Press g, then a letter. Not while typing in a field.",
+    shortcutsToggle: "Keyboard shortcuts on",
+    shortcutsToggleHint: "Includes j, k, a and r on a review, while a suggestion has focus. Off until you reload the page if you turn it off.",
     shortcutGo: (place: string) => `Go to ${place}`,
   },
   // P1-15

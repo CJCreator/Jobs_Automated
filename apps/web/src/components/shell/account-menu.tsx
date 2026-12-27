@@ -7,6 +7,8 @@ import { cn } from "@/components/ui/cn";
 import { AlertIcon, ChevronDownIcon, KeyboardIcon } from "@/components/ui/icons";
 import { Avatar, Kbd } from "@/components/ui/layout";
 import { Menu, menuItemClass } from "@/components/ui/overlay";
+import { Checkbox } from "@/components/ui/primitives";
+import { setShortcutsEnabled, useShortcutsEnabled } from "@/components/ui/shortcuts-setting";
 import { en } from "@/i18n/en";
 import { NAV_ITEMS } from "./nav";
 
@@ -17,10 +19,12 @@ const h = en.header;
  * the keyboard shortcuts and Sign out.
  *
  * `signOut` is the server-rendered sign-out form. It stays mounted while the
- * menu is closed (the panel is only made invisible), so its submit always
- * runs, and the wrapper below forgets the AI key before the form's action does.
+ * menu is closed (the panel is hidden and inert, so nothing in it is tabbable or
+ * announced), so its submit always runs, and the wrapper below forgets the AI
+ * key before the form's action does.
  */
 export function AccountMenu({ email, aiInUse, signOut }: { email: string; aiInUse: string | null; signOut: ReactNode }) {
+  const shortcutsOn = useShortcutsEnabled();
   return (
     <Menu
       align="end"
@@ -81,6 +85,17 @@ export function AccountMenu({ email, aiInUse, signOut }: { email: string; aiInUs
             />
           </summary>
           <div className="px-3 pt-1 pb-2">
+            {/* A native checkbox, not a button: pressing a button closes the Menu. */}
+            <Checkbox
+              id="shortcuts-toggle"
+              checked={shortcutsOn}
+              onChange={(e) => setShortcutsEnabled(e.target.checked)}
+              describedBy="shortcuts-toggle-hint"
+              label={<span className="text-sm font-medium text-ink">{h.shortcutsToggle}</span>}
+            />
+            <p id="shortcuts-toggle-hint" className="mb-2 text-xs text-muted">
+              {h.shortcutsToggleHint}
+            </p>
             <p className="text-xs text-muted">{h.shortcutsHint}</p>
             <dl className="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
               {NAV_ITEMS.map((item) => (

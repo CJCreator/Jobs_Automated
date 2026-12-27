@@ -5,7 +5,7 @@ import { ApiError, apiBlob } from "@/lib/client/api";
 import { download } from "@/lib/client/download";
 import { useToast } from "@/components/ui/feedback";
 import { DownloadIcon } from "@/components/ui/icons";
-import { Button, Card, Notice, Spinner } from "@/components/ui/primitives";
+import { Button, Card, Notice } from "@/components/ui/primitives";
 import { en } from "@/i18n/en";
 
 const t = en.dataExport;
@@ -42,17 +42,20 @@ export function ExportData() {
       </h3>
       <p>{t.body}</p>
       <Button variant="secondary" onClick={run} loading={busy} disabled={busyPdfs}>
-        {busy ? <Spinner /> : <DownloadIcon />}
+        <DownloadIcon />
         {busy ? t.working : t.button}
       </Button>
       <p>{p.body}</p>
       <Button variant="secondary" onClick={runPdfs} loading={busyPdfs} disabled={busy}>
-        {busyPdfs ? <Spinner /> : <DownloadIcon />}
+        <DownloadIcon />
         {busyPdfs ? p.working : p.button}
       </Button>
+      {/* Errors are announced here; success is announced once, by the toast, so its
+          inline copy is visible but not live. */}
       <div role="status" aria-live="polite">
-        {status ? <Notice tone={status.tone}>{status.text}</Notice> : null}
+        {status?.tone === "danger" ? <Notice tone="danger">{status.text}</Notice> : null}
       </div>
+      {status?.tone === "ok" ? <Notice tone="ok">{status.text}</Notice> : null}
     </Card>
   );
 }

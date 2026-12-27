@@ -257,8 +257,11 @@ export function ReviewView({ id }: { id: string }) {
   }, []);
   const afterG = () => performance.now() - lastG.current < 1000;
   const focusedCard = () => (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('li[id^="sug-"]') ?? null;
+  // The keys act only while focus is inside the suggestion list, so a stray
+  // letter elsewhere on the page does nothing (WCAG 2.1.4).
+  const focusInList = () => Boolean((document.activeElement as HTMLElement | null)?.closest("[data-review-list]"));
   const moveCard = (delta: number) => {
-    if (afterG()) return;
+    if (afterG() || !focusInList()) return false;
     const cards = Array.from(document.querySelectorAll<HTMLElement>(CARD_SELECTOR));
     if (cards.length === 0) return;
     const current = focusedCard();
@@ -267,7 +270,7 @@ export function ReviewView({ id }: { id: string }) {
     cards[next].focus();
   };
   const pressInCard = (prefix: "accept-btn-" | "reject-btn-") => {
-    if (afterG()) return;
+    if (afterG() || !focusInList()) return false;
     const button = focusedCard()?.querySelector<HTMLButtonElement>(`[id^="${prefix}"]`);
     if (button && !button.disabled && button.getAttribute("aria-disabled") !== "true") button.click();
   };

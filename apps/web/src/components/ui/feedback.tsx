@@ -11,7 +11,6 @@ import {
   useReducer,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 import { cn } from "./cn";
@@ -198,8 +197,9 @@ export function Toaster({ children }: { children: ReactNode }) {
       <div role="alert" aria-live="assertive" aria-atomic="true" className="sr-only">{text(announce.assertive)}</div>
       <section
         aria-label="Notifications"
-        style={{ "--toast-bottom": "calc(var(--tabbar-h) + 16px)" } as CSSProperties}
-        className="pointer-events-none fixed inset-x-0 bottom-[var(--toast-bottom)] z-toast flex flex-col items-center gap-2 px-4 md:inset-x-auto md:end-6 md:bottom-6 md:items-end md:px-0"
+        // --toast-offset (globals.css) clears the tab bar; a screen with its own docked
+        // bar (the review action bar) raises it while that bar is shown.
+        className="pointer-events-none fixed inset-x-0 bottom-(--toast-offset) z-toast flex flex-col items-center gap-2 px-4 md:inset-x-auto md:end-6 md:bottom-6 md:items-end md:px-0"
       >
         {toasts.map((t) => <ToastCard key={t.id} toast={t} onDismiss={dismiss} />)}
       </section>

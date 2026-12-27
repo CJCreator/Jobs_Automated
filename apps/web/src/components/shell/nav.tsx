@@ -53,7 +53,6 @@ export function DesktopNav({ className }: { className?: string }) {
               <Link
                 href={item.href}
                 aria-current={current ? "page" : undefined}
-                aria-keyshortcuts={`g ${item.key}`}
                 className={cn(
                   "relative inline-flex min-h-11 items-center rounded-md px-3 text-sm transition-colors duration-(--dur-1) ease-(--ease-out)",
                   "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:transition-opacity after:duration-(--dur-2)",

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { useApi } from "@/lib/client/use-api";
 import { useLlmKey } from "@/lib/client/llm-key";
@@ -221,15 +221,6 @@ export function ResumeView() {
     }
   };
 
-  // The save bar's height, so focused fields scroll clear of it (WCAG 2.4.11).
-  const [barHeight, setBarHeight] = useState(0);
-  const barRef = useCallback((el: HTMLDivElement | null) => {
-    if (!el) return;
-    const ro = new ResizeObserver(() => setBarHeight(Math.ceil(el.getBoundingClientRect().height)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   const noKey = ready && !llm && !onTrial && !trialLoading;
   const trialUsedUp = !llm && Boolean(trial?.available && trial.verified) && !onTrial;
 
@@ -307,8 +298,7 @@ export function ResumeView() {
             ) : null}
           </div>
 
-          <Button id="upload-resume" variant={lead ? "primary" : "secondary"} onClick={onUpload}>
-            {uploading ? <Spinner /> : null}
+          <Button id="upload-resume" variant={lead ? "primary" : "secondary"} onClick={onUpload} loading={uploading}>
             {t.uploadButton}
           </Button>
         </fieldset>
@@ -379,12 +369,8 @@ export function ResumeView() {
 
           {startedEmpty ? uploadCard("empty") : null}
 
-          <div
-            style={{ "--facts-bar-h": `${barHeight}px` } as CSSProperties}
-            // From md the save bar sticks to the bottom; every focusable below keeps clear of it.
-            className="space-y-8"
-          >
-            <div className="space-y-8 md:[&_*]:scroll-mb-[calc(var(--facts-bar-h,80px)_+_32px)]">
+          <div className="space-y-8">
+            <div className="space-y-8">
               <h2 id="facts-heading" tabIndex={-1} className="font-serif text-3xl font-semibold text-balance text-ink">
                 {t.factsTitle}
               </h2>
@@ -414,24 +400,28 @@ export function ResumeView() {
               ) : null}
             </div>
 
-            {/* Save bar: in the flow on small screens, sticky at the bottom from md. */}
-            <div ref={barRef} className="glass z-raised rounded-lg border border-line p-3 shadow-2 sm:px-4 md:sticky md:bottom-4">
+            {/* Save bar: in the normal flow at every width, after the facts, so it never
+                covers a focused field (WCAG 2.4.11). The progress meter above stays the anchor. */}
+            <div className="rounded-lg border border-line bg-surface p-3 shadow-1 sm:px-4">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                 <p className="tabular text-sm font-semibold text-ink">{t.progressShort(counts.confirmed, counts.total)}</p>
                 <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+                  {/* Errors are announced here; success is announced once, by the toast,
+                      so the "Facts saved." line below is visible but not live. */}
                   <div role="status" aria-live="polite" className="empty:hidden">
-                    {saveMessage ? (
-                      <p
-                        className={cn(
-                          "flex items-start gap-1.5 text-sm font-medium",
-                          saveMessage.tone === "ok" ? "text-ok" : "text-danger",
-                        )}
-                      >
-                        {saveMessage.tone === "ok" ? <CheckIcon className="mt-0.5 shrink-0" /> : <BlockIcon className="mt-0.5 shrink-0" />}
+                    {saveMessage?.tone === "danger" ? (
+                      <p className="flex items-start gap-1.5 text-sm font-medium text-danger">
+                        <BlockIcon className="mt-0.5 shrink-0" />
                         <span>{saveMessage.text}</span>
                       </p>
                     ) : null}
                   </div>
+                  {saveMessage?.tone === "ok" ? (
+                    <p className="flex items-start gap-1.5 text-sm font-medium text-ok">
+                      <CheckIcon className="mt-0.5 shrink-0" />
+                      <span>{saveMessage.text}</span>
+                    </p>
+                  ) : null}
                   {saveMessage?.hint ? <p className="text-sm text-muted">{saveMessage.hint}</p> : null}
                   {!saveMessage ? (
                     <p className={cn("flex items-center gap-1.5 text-sm font-medium", dirty ? "text-warn" : "text-muted")}>
@@ -441,7 +431,6 @@ export function ResumeView() {
                   ) : null}
                 </div>
                 <Button id="save-facts" onClick={onSave} loading={saving} className="ms-auto">
-                  {saving ? <Spinner /> : null}
                   {t.saveFacts}
                 </Button>
               </div>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ApiError, api } from "@/lib/client/api";
 import { Dialog } from "@/components/ui/overlay";
-import { Button, buttonClass, Card, Notice, Spinner } from "@/components/ui/primitives";
+import { Button, buttonClass, Card, Notice } from "@/components/ui/primitives";
 import { en } from "@/i18n/en";
 
 const t = en.erasure;
@@ -80,7 +80,6 @@ function Control({
               {t.confirmNo}
             </button>
             <Button variant="danger" onClick={run} loading={busy}>
-              {busy ? <Spinner /> : null}
               {busy ? t.deleting : confirm}
             </Button>
           </>

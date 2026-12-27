@@ -6,7 +6,7 @@ import type { CheckIssue, Suggestion, SuggestionAction } from "@/lib/client/type
 import { DiffText } from "@/components/diff-text";
 import { cn } from "@/components/ui/cn";
 import { ChevronDownIcon, PencilIcon, UndoIcon } from "@/components/ui/icons";
-import { Badge, Button, Card, Notice, Spinner, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, Card, Notice, Textarea } from "@/components/ui/primitives";
 import { haptic } from "@/components/ui/use-hotkeys";
 import { en } from "@/i18n/en";
 
@@ -136,9 +136,10 @@ export function SuggestionCard({
               size="sm"
               className="self-start @md:self-auto"
               disabled={busy}
+              loading={busy}
               onClick={() => run({ action: "edit", text: s.finalText }, "accept-btn", "edit-btn")}
             >
-              {busy ? <Spinner /> : <UndoIcon />}
+              <UndoIcon />
               {t.undo}
               <span className="sr-only">{`: ${context}`}</span>
             </Button>
@@ -248,13 +249,13 @@ export function SuggestionCard({
                           id={`confirm-yes-${ii}-${s.id}`}
                           size="sm"
                           disabled={busy}
+                          loading={busy}
                           onClick={async () => {
                             if (await run({ action: "attest", value: issue.value }, "accept-btn", "issue-action", "edit-btn")) {
                               setConfirming(null);
                             }
                           }}
                         >
-                          {busy ? <Spinner /> : null}
                           {t.confirmAttestYes}
                         </Button>
                         <Button
@@ -316,8 +317,7 @@ export function SuggestionCard({
             </label>
             <Textarea id={`edit-${s.id}`} rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={saveEdit} disabled={busy || !draft.trim()}>
-                {busy ? <Spinner /> : null}
+              <Button size="sm" onClick={saveEdit} disabled={busy || !draft.trim()} loading={busy}>
                 {t.editSave}
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setEditing(false)} disabled={busy}>

@@ -307,7 +307,7 @@ export function TailorForm() {
           ) : null}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-6">
             <Button id="tailor-submit" type="submit" size="lg" loading={busy}>
-              {busy ? <Spinner /> : <SparkleIcon />}
+              <SparkleIcon />
               {t.submit}
             </Button>
           </div>

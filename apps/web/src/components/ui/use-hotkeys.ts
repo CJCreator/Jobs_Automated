@@ -3,11 +3,14 @@
 // Keyboard shortcuts: single keys ("j") and two-key sequences ("g h", 1s
 // window). Ignored while typing in a field or while Ctrl, Meta or Alt is held,
 // so browser and screen-reader shortcuts keep working. Shift is allowed.
+// Off for everyone while the user has switched shortcuts off in the account menu.
 
 import { useEffect, useRef } from "react";
+import { useShortcutsEnabled } from "./shortcuts-setting";
 import { matchHotkey, type PendingKey } from "./ui-logic.mjs";
 
-export type HotkeyMap = Record<string, (event: KeyboardEvent) => void>;
+/** A handler that returns `false` did not act, so the key keeps its default. */
+export type HotkeyMap = Record<string, (event: KeyboardEvent) => void | boolean>;
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -15,7 +18,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']") !== null;
 }
 
-export function useHotkeys(map: HotkeyMap, { enabled = true }: { enabled?: boolean } = {}) {
+export function useHotkeys(map: HotkeyMap, { enabled: wanted = true }: { enabled?: boolean } = {}) {
+  const switchedOn = useShortcutsEnabled();
+  const enabled = wanted && switchedOn;
   // Latest map in a ref, so callers can pass an inline object without
   // re-binding the listener every render.
   const mapRef = useRef(map);
@@ -33,10 +38,7 @@ export function useHotkeys(map: HotkeyMap, { enabled = true }: { enabled?: boole
       const bindings = Object.keys(mapRef.current);
       const step = matchHotkey(bindings, pending, e.key, performance.now());
       pending = step.pending;
-      if (step.match) {
-        e.preventDefault();
-        mapRef.current[step.match]?.(e);
-      }
+      if (step.match && mapRef.current[step.match]?.(e) !== false) e.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

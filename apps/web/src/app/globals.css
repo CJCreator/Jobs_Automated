@@ -51,6 +51,8 @@
   /* Shell bars. */
   --header-h: 56px;
   --tabbar-h: calc(64px + env(safe-area-inset-bottom, 0px));
+  /* Where toasts sit above the bottom edge below md. A docked bar raises it. */
+  --toast-offset: calc(var(--tabbar-h) + 16px);
 
   /* Landing hero only: a 2% noise layer (against banding) over a low-chroma mesh. */
   --hero-mesh:
@@ -200,6 +202,13 @@
 }
 @utility z-skip {
   z-index: var(--z-skip);
+}
+
+/* The theme size `text-overline` sets size, leading, tracking and weight; the
+   overline style is also uppercase, so the size utility carries it too (the
+   `.overline` class below does the same). */
+@utility text-overline {
+  text-transform: uppercase;
 }
 
 @utility tabular {

@@ -390,6 +390,9 @@ export function Menu({
         ref={panelRef}
         id={panelId}
         onClick={onPanelClick}
+        // Closed: invisible (visibility:hidden once the exit transition ends) and
+        // inert at once, so nothing inside is tabbable or announced.
+        inert={!open}
         className={cn(
           "absolute top-full z-popover mt-2 w-max min-w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface-3 p-1 shadow-3",
           align === "end" ? "end-0 origin-top-right rtl:origin-top-left" : "start-0 origin-top-left rtl:origin-top-right",
