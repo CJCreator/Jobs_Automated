@@ -98,8 +98,10 @@ export const en = {
     },
     key: {
       title: "Your AI key",
-      intro:
-        "You pay your AI provider directly. Your key is kept only in this tab's memory for your visit. It is not saved in your browser or on our server, so you enter it again when you come back. It is sent to our server with each AI request so the server can call your AI provider for you, and the server does not save or log it.",
+      intro: "You pay your AI provider directly. Your key stays in this tab's memory only, so you enter it again each visit.",
+      introSent: "It goes with each AI request so our server can call your provider. It is never saved or logged.",
+      privacyLink: "How your key is handled",
+      addTitle: "Add a key",
       freeNote: "Google offers a free Gemini key, which is enough to try Rolewright.",
       providerLabel: "AI provider",
       getKey: (provider: string) => `Get a ${provider} key`,
@@ -123,7 +125,12 @@ export const en = {
       savedKey: "Key",
       savedChecked: (date: string) => `Last checked ${date}`,
       checkAgain: "Check again",
-      removeKey: "Remove key",
+      replaceKey: "Replace key",
+      cancelReplace: "Keep the current key",
+      forgetKey: "Forget key",
+      forgottenTitle: "Key forgotten",
+      forgottenBody: "It is no longer held in this tab.",
+      wrongKeyHelp: "Check that the provider you picked matches your key, then copy the key again and paste it here.",
       removedNote: "Key removed.",
       replaceTitle: "Replace the key for this visit",
       emptyKey: "Paste a key first.",
@@ -437,7 +444,18 @@ export const en = {
     resumeTitle: "Delete my uploaded resume text",
     resumeBody:
       "This removes the resume text and file names we kept from your uploads. It does not delete your account, your facts (confirmed or not) or your tailored resumes, so you can still tailor from your facts.",
-    resumeAccountNote: "To remove everything, delete your account below instead.",
+    resumeAccountNote: "To remove everything, delete your account instead.",
+    accountTrigger: "Delete account",
+    accountListTitle: "This permanently deletes:",
+    accountList: [
+      "Your account",
+      "Your resume and facts",
+      "Your job descriptions and suggestions",
+      "Your consent record",
+    ],
+    accountKept: "Rate-limit records are not deleted with your account. They stop counting within 24 hours, but some stay stored.",
+    accountCancel: "Keep my account",
+    accountMismatch: (word: string) => `Type ${word} in capital letters, with nothing else.`,
     resumeButton: "Delete resume text",
     resumeConfirm: "Yes, delete the resume text",
     resumeDone: (n: number) =>
@@ -468,6 +486,9 @@ export const en = {
   },
   // P2-2
   dataExport: {
+    sectionTitle: "Your data",
+    onThisPage: "On this page",
+    savedTitle: "Download started",
     title: "Download your data",
     body: "One JSON file with what we hold for you: your account details and sign-in method, your facts, uploaded resume text, job descriptions, tailorings and their suggestions, your consent records and your trial counts. It leaves out the short-lived records that count your requests. It never includes an API key or sign-in token.",
     button: "Download my data",
