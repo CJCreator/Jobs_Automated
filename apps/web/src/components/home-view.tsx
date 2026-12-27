@@ -109,7 +109,7 @@ function TailoringCard({ item, onDeleted }: { item: TailoringListItem; onDeleted
           <Link
             href={`/app/tailor/${item.id}`}
             title={title}
-            className="rounded-xs underline-offset-4 after:absolute after:inset-0 after:rounded-lg hover:text-brand hover:underline"
+            className="block rounded-xs underline-offset-4 after:absolute after:inset-0 after:rounded-lg hover:text-brand hover:underline"
           >
             <span className="line-clamp-2 break-words">{title}</span>
           </Link>
