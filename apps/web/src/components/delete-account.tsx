@@ -74,15 +74,8 @@ export function DeleteAccount({ signOutAction }: { signOutAction: () => Promise<
         }
       >
         <div className="space-y-4">
-          <div>
-            <p className="font-medium">{e.accountListTitle}</p>
-            <ul className="mt-2 list-disc space-y-1 ps-6">
-              {e.accountList.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
-          <p className="text-sm text-muted">{e.accountKept}</p>
+          {/* The locked notice wording (en.app.privacy.deleteBody), not a paraphrase. */}
+          <p>{t.deleteBody}</p>
           <Field id="delete-confirm" label={t.deleteLabel} error={mismatch ? e.accountMismatch(t.deleteWord) : undefined}>
             {(f) => (
               <Input
