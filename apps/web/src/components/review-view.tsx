@@ -49,11 +49,10 @@ function lineNumber(suggestions: { id: string }[], sid: string) {
 
 /**
  * Controls inside the list keep clear of the action bar when focus scrolls them
- * into view: below md the bar is docked at the bottom, at md and up it sticks
- * under the header (the html scroll-padding already covers the header itself).
+ * into view: below md the bar is docked at the bottom.
  */
 const clearOfBar =
-  "[&_:is(li,button,a,input,textarea,summary)]:scroll-mb-32 md:[&_:is(li,button,a,input,textarea,summary)]:scroll-mb-0 md:[&_:is(li,button,a,input,textarea,summary)]:scroll-mt-40";
+  "[&_:is(li,button,a,input,textarea,summary)]:scroll-mb-32 md:[&_:is(li,button,a,input,textarea,summary)]:scroll-mb-0";
 
 const CARD_SELECTOR = '[data-review-list] > li[id^="sug-"]';
 

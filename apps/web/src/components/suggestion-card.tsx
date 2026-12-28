@@ -6,7 +6,7 @@ import type { CheckIssue, Suggestion, SuggestionAction } from "@/lib/client/type
 import { DiffText } from "@/components/diff-text";
 import { cn } from "@/components/ui/cn";
 import { ChevronDownIcon, PencilIcon, UndoIcon } from "@/components/ui/icons";
-import { Badge, Button, Card, Notice, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, buttonClass, Card, Notice, Textarea } from "@/components/ui/primitives";
 import { useShortcutsEnabled } from "@/components/ui/shortcuts-setting";
 import { haptic } from "@/components/ui/use-hotkeys";
 import { en } from "@/i18n/en";
@@ -62,8 +62,8 @@ export function SuggestionCard({
   const [confirming, setConfirming] = useState<string | null>(null);
   const compareId = useId();
 
-  // After an action the control the user pressed can disappear (Accept turns
-  // the card into a one-line summary, for example). Ask for focus to land on a
+  // After an action the control the user pressed can disappear (Accept swaps
+  // the action row for the decision and Undo, for example). Ask for focus to land on a
   // sensible control inside this same card; the effect tries each candidate
   // until one is on the page and enabled.
   const focusWanted = useRef<string[] | null>(null);
@@ -107,50 +107,10 @@ export function SuggestionCard({
   // a card named by a refused export keeps a thicker danger outline.
   const wrapper = cn("rounded-lg outline-offset-4", highlight && "outline-3 outline-danger");
 
-  /* ---- collapsed: accepted or rejected ---- */
-  if (s.decision !== "pending") {
-    const accepted = s.decision === "accepted";
-    const shown = accepted ? s.finalText : s.before;
-    return (
-      <li id={`sug-${s.id}`} tabIndex={-1} className={wrapper} aria-label={t.cardLabel(index + 1, total)}>
-        <Card variant="flat" className={cn("@container flex flex-col gap-3", !accepted && "bg-surface-2")}>
-          <CardHead
-            context={context}
-            index={index}
-            total={total}
-            badge={<Badge tone={accepted ? "ok" : "neutral"}>{accepted ? t.acceptedLine : t.rejectedLine}</Badge>}
-          />
-          <div className="flex flex-col gap-3 @md:flex-row @md:items-end @md:justify-between">
-            <div className="flex min-w-0 flex-col gap-1">
-              {/* Clamped visually only; the full line stays in the accessibility tree and the title. */}
-              <p title={shown} className={cn("max-w-prose line-clamp-3 text-pretty wrap-anywhere", accepted ? "text-ink" : "text-muted line-through")}>
-                {shown}
-              </p>
-              {accepted && blocked ? <p className="text-sm font-medium text-danger">{t.exportReasonBlocked}</p> : null}
-              {error ? (
-                <p id={`error-${s.id}`} tabIndex={-1} role="alert" className="text-sm font-medium text-danger">
-                  {error}
-                </p>
-              ) : null}
-            </div>
-            <Button
-              id={`undo-${s.id}`}
-              variant="secondary"
-              size="sm"
-              className="self-start @md:self-auto"
-              disabled={busy}
-              loading={busy}
-              onClick={() => run({ action: "edit", text: s.finalText }, "accept-btn", "edit-btn")}
-            >
-              <UndoIcon />
-              {t.undo}
-              <span className="sr-only">{`: ${context}`}</span>
-            </Button>
-          </div>
-        </Card>
-      </li>
-    );
-  }
+  // A decided card keeps its whole layout, so nothing below it moves when the server
+  // replies: only the action row is swapped for the decision and an inline Undo.
+  const decided = s.decision !== "pending";
+  const accepted = s.decision === "accepted";
 
   const saveEdit = async () => {
     const text = draft.trim();
@@ -167,7 +127,7 @@ export function SuggestionCard({
 
   return (
     <li id={`sug-${s.id}`} tabIndex={-1} className={wrapper} aria-label={t.cardLabel(index + 1, total)}>
-      <Card className="@container flex flex-col gap-4">
+      <Card variant={decided ? "flat" : "raised"} className={cn("@container flex flex-col gap-4", s.decision === "rejected" && "bg-surface-2")}>
         <CardHead context={context} index={index} total={total} badge={<StatusBadge verdict={s.check.verdict} />} />
 
         <div className="flex flex-col gap-3">
@@ -236,22 +196,22 @@ export function SuggestionCard({
                         </Link>
                       </p>
                       <div data-issue-actions className="flex flex-wrap gap-2">
-                        <Button variant="secondary" size="sm" onClick={openEdit} disabled={busy}>
+                        <Button variant="secondary" size="sm" onClick={openEdit} disabled={busy || decided}>
                           {t.editWording}
                         </Button>
-                        <Button variant="secondary" size="sm" onClick={() => run({ action: "reject" }, "undo")} disabled={busy}>
+                        <Button variant="secondary" size="sm" onClick={() => run({ action: "reject" }, "undo")} disabled={busy || decided}>
                           {t.reject}
                         </Button>
                       </div>
                     </div>
-                  ) : !issue.value ? null /* nothing to confirm: only the message and the edit control remain (facts_too_large, engine, coverage, unreadable) */ : confirming === issue.value ? (
+                  ) : !issue.value ? null /* nothing to confirm: only the message and the edit control remain (facts_too_large, engine, coverage, unreadable) */ : !decided && confirming === issue.value ? (
                     <div className="flex flex-col gap-3 rounded-sm border border-line bg-surface p-3">
                       <p className="text-pretty wrap-anywhere">{t.confirmAttest(issue.attestAs ?? issue.value)}</p>
                       <div className="flex flex-wrap gap-2">
                         <Button
                           id={`confirm-yes-${ii}-${s.id}`}
                           size="sm"
-                          disabled={busy}
+                          disabled={busy || decided}
                           loading={busy}
                           onClick={async () => {
                             if (await run({ action: "attest", value: issue.value }, "accept-btn", "issue-action", "edit-btn")) {
@@ -279,7 +239,7 @@ export function SuggestionCard({
                         id={`attest-${ii}-${s.id}`}
                         variant="secondary"
                         size="sm"
-                        disabled={busy}
+                        disabled={busy || decided}
                         onClick={() => {
                           setConfirming(issue.value);
                           moveFocusTo(`confirm-yes-${ii}`);
@@ -292,7 +252,7 @@ export function SuggestionCard({
                         id={`cannot-${ii}-${s.id}`}
                         variant="secondary"
                         size="sm"
-                        disabled={busy}
+                        disabled={busy || decided}
                         onClick={() => run({ action: "cannot_confirm", value: issue.value }, "issue-action", "edit-btn")}
                       >
                         {t.cannotConfirm}
@@ -305,7 +265,7 @@ export function SuggestionCard({
             </ul>
             {hasLiveIssues ? (
               <div>
-                <Button variant="secondary" size="sm" onClick={openEdit} disabled={busy}>
+                <Button variant="secondary" size="sm" onClick={openEdit} disabled={busy || decided}>
                   {t.editWording}
                 </Button>
               </div>
@@ -313,7 +273,7 @@ export function SuggestionCard({
           </div>
         ) : null}
 
-        {editing ? (
+        {editing && !decided ? (
           <div className="flex flex-col gap-2">
             <label htmlFor={`edit-${s.id}`} className="block font-medium text-ink">
               {t.editLabel}
@@ -338,39 +298,77 @@ export function SuggestionCard({
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-2 border-t border-line pt-4">
-          <div className="flex flex-wrap gap-2">
-            <Button
-              id={`accept-btn-${s.id}`}
-              disabled={busy || blocked}
-              aria-describedby={blocked ? `blocked-${s.id}` : undefined}
-              aria-keyshortcuts={shortcutsOn ? "A" : undefined}
-              onClick={() => run({ action: "accept" }, "undo")}
-            >
-              {t.accept}
-              <span className="sr-only">{`: ${context}`}</span>
-            </Button>
-            <Button
-              id={`reject-btn-${s.id}`}
-              variant="secondary"
-              disabled={busy}
-              aria-keyshortcuts={shortcutsOn ? "R" : undefined}
-              onClick={() => run({ action: "reject" }, "undo")}
-            >
-              {t.reject}
-              <span className="sr-only">{`: ${context}`}</span>
-            </Button>
-            <Button id={`edit-btn-${s.id}`} variant="ghost" disabled={busy || editing} onClick={openEdit}>
-              <PencilIcon />
-              {t.edit}
-              <span className="sr-only">{`: ${context}`}</span>
-            </Button>
-          </div>
-          {blocked ? (
-            <p id={`blocked-${s.id}`} className="text-sm font-medium text-danger">
-              {t.blockedReason}
-            </p>
-          ) : null}
+        <div className="border-t border-line pt-4">
+          {decided ? (
+            // One grid cell for both: the unseen copy of the pending row holds its height
+            // (the buttons wrap onto two lines on narrow cards).
+            <div className="grid *:col-start-1 *:row-start-1">
+              {/* Spans, not buttons: nothing here can be found, focused or pressed. */}
+              <div aria-hidden="true" className="invisible flex flex-col gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <span className={buttonClass("primary")}>{t.accept}</span>
+                  <span className={buttonClass("secondary")}>{t.reject}</span>
+                  <span className={buttonClass("ghost")}>
+                    <PencilIcon />
+                    {t.edit}
+                  </span>
+                </div>
+                {blocked ? <p className="text-sm font-medium">{t.blockedReason}</p> : null}
+              </div>
+              <div className="flex min-w-0 flex-col gap-2 self-start">
+                <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+                  <Badge tone={accepted ? "ok" : "neutral"}>{accepted ? t.acceptedLine : t.rejectedLine}</Badge>
+                  <Button
+                    id={`undo-${s.id}`}
+                    variant="secondary"
+                    disabled={busy}
+                    loading={busy}
+                    onClick={() => run({ action: "edit", text: s.finalText }, "accept-btn", "edit-btn")}
+                  >
+                    <UndoIcon />
+                    {t.undo}
+                    <span className="sr-only">{`: ${context}`}</span>
+                  </Button>
+                </div>
+                {accepted && blocked ? <p className="text-sm font-medium text-danger">{t.exportReasonBlocked}</p> : null}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  id={`accept-btn-${s.id}`}
+                  disabled={busy || blocked}
+                  aria-describedby={blocked ? `blocked-${s.id}` : undefined}
+                  aria-keyshortcuts={shortcutsOn ? "A" : undefined}
+                  onClick={() => run({ action: "accept" }, "undo")}
+                >
+                  {t.accept}
+                  <span className="sr-only">{`: ${context}`}</span>
+                </Button>
+                <Button
+                  id={`reject-btn-${s.id}`}
+                  variant="secondary"
+                  disabled={busy}
+                  aria-keyshortcuts={shortcutsOn ? "R" : undefined}
+                  onClick={() => run({ action: "reject" }, "undo")}
+                >
+                  {t.reject}
+                  <span className="sr-only">{`: ${context}`}</span>
+                </Button>
+                <Button id={`edit-btn-${s.id}`} variant="ghost" disabled={busy || editing} onClick={openEdit}>
+                  <PencilIcon />
+                  {t.edit}
+                  <span className="sr-only">{`: ${context}`}</span>
+                </Button>
+              </div>
+              {blocked ? (
+                <p id={`blocked-${s.id}`} className="text-sm font-medium text-danger">
+                  {t.blockedReason}
+                </p>
+              ) : null}
+            </div>
+          )}
         </div>
       </Card>
     </li>

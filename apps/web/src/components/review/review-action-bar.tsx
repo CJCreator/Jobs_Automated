@@ -1,8 +1,9 @@
 "use client";
 
 // The review screen's action bar: progress toward "all reviewed" and the Export
-// PDF button with its gate reason. Sticky under the top bar at md and up; below
-// md it is docked above the tab bar as one compact row (ReviewView reserves room
+// PDF button with its gate reason. In normal flow at md and up (a sticky bar
+// covered controls in the cards); below md it is docked above the tab bar as one
+// compact row (ReviewView reserves room
 // for it at the bottom, and the cards' controls carry a scroll margin so focus is
 // never hidden under it). While docked it raises --toast-offset by its own
 // height, so toasts sit above it rather than over Export.
@@ -68,8 +69,8 @@ export function ReviewActionBar({
         "z-raised border-line bg-surface shadow-2",
         // Mobile: docked above the tab bar, full width, one compact row.
         "fixed inset-x-0 bottom-(--tabbar-h) border-t px-4 py-2",
-        // md and up: sticky under the header, inside the page column.
-        "md:sticky md:inset-x-auto md:top-(--header-h) md:bottom-auto md:rounded-lg md:border md:px-6 md:py-4",
+        // md and up: an ordinary block inside the page column.
+        "md:static md:rounded-lg md:border md:px-6 md:py-4 md:shadow-1",
       )}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 md:gap-x-6 md:gap-y-2">

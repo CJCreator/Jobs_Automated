@@ -155,7 +155,7 @@ export function SegmentCard() {
                     onChange={() => setPicked(id)}
                     aria-labelledby={`segment-${id}-label`}
                     aria-describedby={`segment-${id}-detail`}
-                    className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed"
+                    className="size-6 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed"
                   />
                   <span className="min-w-0">
                     <span id={`segment-${id}-label`} className="block font-medium text-ink">

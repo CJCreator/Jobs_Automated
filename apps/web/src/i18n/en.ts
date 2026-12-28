@@ -481,7 +481,7 @@ export const en = {
     aiLabel: "AI in use",
     noKey: "No AI key",
     addKey: "Add your key",
-    accountMenu: "Account menu",
+    accountMenuName: (initials: string) => `Account menu, ${initials}`,
     shortcuts: "Keyboard shortcuts",
     shortcutsHint: "Press g, then a letter. Not while typing in a field.",
     shortcutsToggle: "Keyboard shortcuts on",
