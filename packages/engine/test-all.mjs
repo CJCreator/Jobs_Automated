@@ -9,6 +9,8 @@
  * Usage:
  *   node test-all.mjs                        # Run all tests
  *   node test-all.mjs --quick                # Skip dashboard build (faster)
+ *   node test-all.mjs --shard 2/3            # Run the 2nd of 3 slices of the suites (CI splits a
+ *                                             # full run across jobs this way; needs --jobs 2+)
  *   node test-all.mjs --only <substring>      # Run ONLY discovered tests/**\/*.test.mjs
  *                                             # files whose path contains <substring>
  *                                             # (e.g. --only providers/themuse).
@@ -705,6 +707,26 @@ const JOBS = (() => {
   }
   return Number(raw);
 })();
+// `--shard i/N` (or CAREER_OPS_TEST_SHARD): this run takes only the ith of N
+// slices of the discovered suites, dealt round-robin in discovery order. That
+// order is deterministic (walkTree sorts), so the N CI jobs of one OS split the
+// suites with no overlap and no gap. The inline sections (checks that are not
+// suites) run in shard 1 only. A full run only: --only and --needs ignore it.
+const SHARD = (() => {
+  const fromFlag = hasFlag(process.argv, '--shard');
+  const raw = fromFlag ? (flagValue(process.argv, '--shard') ?? '') : (process.env.CAREER_OPS_TEST_SHARD ?? '').trim();
+  if (!fromFlag && raw === '') return null;
+  const m = /^([1-9]\d*)\/([1-9]\d*)$/.exec(raw);
+  if (!m || Number(m[1]) > Number(m[2])) {
+    console.log(`  ❌ ${fromFlag ? '--shard' : 'CAREER_OPS_TEST_SHARD'} takes i/N with 1 <= i <= N, e.g. ${fromFlag ? '--shard 2/3' : 'CAREER_OPS_TEST_SHARD=2/3'} (got "${raw}")`);
+    process.exit(1);
+  }
+  if (JOBS === 1) {
+    console.log('  ❌ a shard runs its suites in parallel slots: use --jobs 2 or more with --shard');
+    process.exit(1);
+  }
+  return { index: Number(m[1]), count: Number(m[2]) };
+})();
 // Everything this run starts inherits a serial default. Some suites launch a
 // test-all of their own; one that fanned out again inside a worker slot would
 // put N x N processes on N cores, and its output would stop being comparable
@@ -766,9 +788,11 @@ if (INLINE_CHILD === null) {
 // its own, as in runDiscovered(), and none at all is the hard failure
 // runDiscovered() reports once the sections have run.
 if (INLINE_CHILD === null && JOBS > 1) {
-  const files = discoverTests(TESTS_DIR);
+  const all = discoverTests(TESTS_DIR);
+  const files = SHARD === null ? all : all.filter((_, i) => i % SHARD.count === SHARD.index - 1);
+  if (SHARD !== null) console.log(`\n🧪 career-ops test suite (shard ${SHARD.index}/${SHARD.count}: ${files.length} of ${all.length} suites)\n`);
   if (files.length > 1) {
-    await runDiscoveredParallel(files, JOBS, { withInlineSections: true });
+    await runDiscoveredParallel(files, JOBS, { withInlineSections: SHARD === null || SHARD.index === 1 });
     finish();
   }
 }
