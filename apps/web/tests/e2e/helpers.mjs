@@ -132,6 +132,17 @@ export function noHorizontalScroll(page) {
   return page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
 }
 
+/**
+ * Init script: hide the dev server's own floating button (<nextjs-portal>). It sits over the bottom-left
+ * corner, where the phone tab bar is, takes a Tab stop, and does not exist in a production build.
+ */
+export function hideDevOverlay() {
+  // A constructed sheet, not a <style> element, so the Content Security Policy is not involved.
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("nextjs-portal{display:none!important}");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}
+
 // ---------------------------------------------------------------------------
 // Layout shift
 

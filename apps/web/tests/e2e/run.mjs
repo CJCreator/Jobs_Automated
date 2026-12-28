@@ -24,6 +24,7 @@ import {
   assertCleanStart,
   assertTargets,
   describeAxe,
+  hideDevOverlay,
   noHorizontalScroll,
   observeLayoutShift,
   runAxe,
@@ -233,6 +234,7 @@ async function newContext(options = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, baseURL: base, ...options });
   // Every page of the context, including ones opened later, records its layout shifts.
   await ctx.addInitScript(observeLayoutShift);
+  await ctx.addInitScript(hideDevOverlay);
   const page = await ctx.newPage();
   watch(page);
   currentPage = page;
@@ -293,8 +295,8 @@ async function checkFocusCover(page, label) {
   const { stops, hidden, partly } = await walkFocusCover(page);
   assert.ok(stops > 0, `${label}: Tab reached nothing`);
   focusStops += stops;
-  for (const problem of hidden) coverFindings.push(`[${label}] ${problem}`);
-  for (const note of partly) console.log(`     note [${label}] ${note}`);
+  // Any of the five probe points under a bar counts, not only a wholly hidden element.
+  for (const problem of [...hidden, ...partly]) coverFindings.push(`[${label}] ${problem}`);
   // Whatever axe, the screenshots and the tabbing moved is not the product's shift.
   await takeLayoutShift(page);
 }
@@ -421,8 +423,7 @@ async function enterKey(page) {
     await settle(page);
   }
   if ((await page.locator("#saved-key-title").count()) > 0) return;
-  await page.waitForSelector('#provider option[value="mock"]', { state: "attached" });
-  await page.locator("#provider").selectOption("mock");
+  await page.locator('input[name="provider"][value="mock"]').check();
   await page.locator("#llm-key").fill(MOCK_KEY);
   await page.getByRole("button", { name: "Check key", exact: true }).click();
   await page.getByText(/This key works/).waitFor();
@@ -590,12 +591,13 @@ try {
     await nav(page, "AI key").click();
     await page.waitForURL("**/app/key");
     await settle(page);
-    await page.waitForSelector('#provider option[value="mock"]', { state: "attached" });
-    const labels = await page.locator("#provider option").allInnerTexts();
+    await page.waitForSelector('input[name="provider"][value="mock"]', { state: "attached" });
+    // Up to four providers are a radio group named "AI provider", not a select.
+    const labels = (await page.getByRole("group", { name: "AI provider" }).locator("label").allInnerTexts()).map((l) => l.trim());
     assert.ok(labels.includes("Test provider (development only)"), "the test provider is offered in development");
     await checkpoint(page, "key-before");
 
-    await page.locator("#provider").selectOption({ label: "Test provider (development only)" });
+    await page.getByRole("radio", { name: "Test provider (development only)", exact: true }).check();
     await page.locator("#llm-key").fill(WRONG_KEY);
     await page.getByRole("button", { name: "Check key", exact: true }).click();
     await page.getByText(/This key did not work/).waitFor();
@@ -1047,10 +1049,12 @@ try {
       await go(p, "/app/key");
       await assertSkipLinkFirst(p, "key");
       await assertTargets(p, "key");
-      await p.waitForSelector('#provider option[value="mock"]', { state: "attached" });
-      await tabTo(p, "#provider");
-      for (let i = 0; i < 10 && (await p.locator("#provider").inputValue()) !== "mock"; i++) await p.keyboard.press("ArrowDown");
-      assert.equal(await p.locator("#provider").inputValue(), "mock", "chose the test provider with the arrow keys");
+      await p.waitForSelector('input[name="provider"][value="mock"]', { state: "attached" });
+      // The providers are a radio group: Tab enters it at the checked radio, the arrow keys move the choice.
+      await tabTo(p, 'input[name="provider"]');
+      const chosen = p.locator('input[name="provider"]:checked');
+      for (let i = 0; i < 10 && (await chosen.inputValue()) !== "mock"; i++) await p.keyboard.press("ArrowDown");
+      assert.equal(await chosen.inputValue(), "mock", "chose the test provider with the arrow keys");
       await tabTo(p, "#llm-key");
       await p.keyboard.type(WRONG_KEY);
       await tabTo(p, "#check-key");
@@ -1212,7 +1216,7 @@ try {
       await ctx.close();
       currentPage = page;
     }
-  });
+  }, { fatal: false });
 
   await step("6. at 360 by 740: no sideways scroll on any screen, the tab bar and account menu work, review buttons are reachable", async () => {
     const anon = await newContext({ viewport: { width: 360, height: 740 } });
@@ -1330,7 +1334,7 @@ try {
     const small = await smallTargets(page);
     assert.deepEqual(small, [], "targets at 360 wide");
     await page.setViewportSize({ width: 1280, height: 800 });
-  });
+  }, { fatal: false });
 
   await step("j. sign-out clears the key: another user signing in in the same tab, without a reload, has no key", async () => {
     const third = await newContext();
@@ -1518,7 +1522,7 @@ try {
     async () => {
       console.log(`     ${focusStops} tab stops checked`);
       assert.ok(focusStops > 0, "focus was walked");
-      assert.deepEqual(coverFindings, [], "focused elements wholly under a sticky or fixed layer");
+      assert.deepEqual(coverFindings, [], "focused elements under a sticky or fixed layer");
     },
     { fatal: false },
   );
