@@ -33,6 +33,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        # Each OS's suites are split three ways (test-all.mjs --shard i/3).
+        # The Windows leg was one job of about 11 minutes, 650s of it in the
+        # suite run; a third of the suites per job brings it down to about 4.
+        shard: [1, 2, 3]
+    name: test (${{ matrix.os }}, shard ${{ matrix.shard }}/3)
     runs-on: ${{ matrix.os }}
     # Without a limit a hung job holds its runner for GitHub's default of six
     # hours. test-all.mjs kills a discovered suite that runs past its budget,
@@ -69,7 +74,7 @@ jobs:
       # download on three OSes would buy only the few suites that launch a
       # browser, and those skip here and run in the tool-suites job instead.
       - run: npm install --ignore-scripts
-      - run: node test-all.mjs --quick
+      - run: node test-all.mjs --quick --shard ${{ matrix.shard }}/3
 
   cv-visual:
     # Not a required check, so the merge queue never waits on it: a red queue
