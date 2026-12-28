@@ -11,8 +11,13 @@ import type { Facts, FactsResponse, FactsSave } from "@/lib/client/types";
 import { confirmationCounts } from "@/lib/facts.mjs";
 import { NOTICE_VERSION } from "@/lib/notice.mjs";
 import { FactEditor } from "@/components/fact-editor";
-import { AlertIcon, CheckIcon } from "@/components/ui/icons";
-import { Button, buttonClass, Card, Checkbox, ErrorBlock, Field, LoadingBlock, Notice, Spinner } from "@/components/ui/primitives";
+import { DropZone } from "@/components/resume/drop-zone";
+import { ResumeSkeleton } from "@/components/resume/resume-skeleton";
+import { cn } from "@/components/ui/cn";
+import { ErrorState, useToast } from "@/components/ui/feedback";
+import { AlertIcon, BlockIcon, CheckIcon, ChevronRightIcon, FileTextIcon } from "@/components/ui/icons";
+import { Meter } from "@/components/ui/layout";
+import { Button, buttonClass, Card, Checkbox, Notice, Spinner } from "@/components/ui/primitives";
 import { en } from "@/i18n/en";
 
 const t = en.app.resume;
@@ -21,6 +26,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 export function ResumeView() {
   const { llm, ready } = useLlmKey();
   const { providers } = useProviders();
+  const { toast } = useToast();
 
   const { trial, loading: trialLoading, reload: reloadTrial } = useTrial();
   // No key of the user's own: the free trial, when this server offers it and some of it is left.
@@ -32,10 +38,17 @@ export function ResumeView() {
   const [storageAgreed, setStorageAgreed] = useState(false);
 
   const [facts, setFacts] = useState<Facts | null>(null);
+  // Bumped whenever the facts are replaced from the server (load, upload), so the
+  // editor drops Undo offers that belong to the facts that were replaced.
+  const [generation, setGeneration] = useState(0);
   const [saved, setSaved] = useState("");
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
   const [nonce, setNonce] = useState(0);
+  // Whether the account had no facts when the page loaded. It fixes where the
+  // upload card sits for the whole visit (first when empty, last otherwise), so
+  // the page never rearranges itself under the user.
+  const [startedEmpty, setStartedEmpty] = useState(false);
 
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
@@ -48,7 +61,7 @@ export function ResumeView() {
   const focusAfterUpload = useRef<string | null>(null);
 
   const [saving, setSaving] = useState(false);
-  const [saveMessage, setSaveMessage] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
+  const [saveMessage, setSaveMessage] = useState<{ tone: "ok" | "danger"; text: string; hint?: string } | null>(null);
   const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
@@ -58,7 +71,9 @@ export function ResumeView() {
     api<FactsResponse>("/api/facts", { signal: controller.signal })
       .then((res) => {
         setFacts(res.facts);
+        setGeneration((g) => g + 1);
         setSaved(JSON.stringify(res.facts));
+        setStartedEmpty(confirmationCounts(res.facts).total === 0);
         setLoading(false);
       })
       .catch((e: unknown) => {
@@ -68,6 +83,12 @@ export function ResumeView() {
       });
     return () => controller.abort();
   }, [nonce]);
+
+  // The first paint waits for the facts, the key and the trial count together,
+  // so late answers do not push the page around (CLS). Latched: later reloads of
+  // the trial count or the consent never bring the skeleton back.
+  const [booted, setBooted] = useState(false);
+  if (!booted && !loading && ready && !trialLoading) setBooted(true);
 
   const dirty = facts !== null && JSON.stringify(facts) !== saved;
 
@@ -129,6 +150,7 @@ export function ResumeView() {
         : await trialApi<FactsResponse>("/api/resume", { form });
       reloadTrial();
       setFacts(res.facts);
+      setGeneration((g) => g + 1);
       setSaved(JSON.stringify(res.facts));
       setUploadDone(true);
       setFile(null);
@@ -163,6 +185,8 @@ export function ResumeView() {
     if (!facts) return;
     if (needStorage && !storageAgreed) {
       setSaveMessage({ tone: "danger", text: en.consentStorage.error });
+      // Take the user to the box they need to tick.
+      document.getElementById("storage-consent")?.focus();
       return;
     }
     setSaving(true);
@@ -187,6 +211,7 @@ export function ResumeView() {
       setFacts(res.facts);
       setSaved(JSON.stringify(res.facts));
       setSaveMessage({ tone: "ok", text: t.saveDone });
+      toast({ title: t.saveToast, description: t.saveToastBody, tone: "ok" });
     } catch (e) {
       if (e instanceof ApiError && e.code === "storage_consent_required") {
         consentState.setData({
@@ -195,7 +220,7 @@ export function ResumeView() {
           storageAccepted: false,
         });
       }
-      setSaveMessage({ tone: "danger", text: e instanceof ApiError ? e.message : t.saveFailed });
+      setSaveMessage({ tone: "danger", text: e instanceof ApiError ? e.message : t.saveFailed, hint: t.saveFailedHint });
     } finally {
       setSaving(false);
     }
@@ -204,45 +229,54 @@ export function ResumeView() {
   const noKey = ready && !llm && !onTrial && !trialLoading;
   const trialUsedUp = !llm && Boolean(trial?.available && trial.verified) && !onTrial;
 
-  return (
-    <div className="space-y-8">
-      <p className="max-w-[65ch] rounded-lg bg-brand-soft p-4 text-lg font-medium">{t.rule}</p>
-      <Card className="space-y-5" aria-labelledby="upload-title">
-        <h2 id="upload-title" className="font-heading text-2xl font-semibold">
-          {t.uploadTitle}
-        </h2>
+  /* ---------- Upload card: first on an empty account, last otherwise ---------- */
+
+  const emptyNow = counts.total === 0;
+  const uploadCard = (mode: "empty" | "error" | "reupload") => {
+    const lead = mode !== "reupload";
+    return (
+      <Card className="space-y-6" aria-labelledby="upload-title">
+        <div className="flex items-start gap-4">
+          <span
+            aria-hidden="true"
+            className="flex size-12 shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 text-muted [&>svg]:size-6"
+          >
+            <FileTextIcon />
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 id="upload-title" className="font-serif text-2xl font-semibold text-balance text-ink">
+              {mode === "empty" && emptyNow ? t.emptyTitle : mode === "reupload" ? t.reuploadTitle : t.uploadTitle}
+            </h2>
+            {mode === "empty" ? <p className="max-w-[60ch] text-pretty text-muted">{t.emptyBody}</p> : null}
+          </div>
+        </div>
+
         {noKey ? (
           <Notice tone="warn" title={t.noKeyTitle}>
             <p>{trialUsedUp ? en.trial.usedUpUploads : t.noKeyBody}</p>
-            <Link href="/app/key" className="inline-block min-h-8 py-1 font-semibold text-brand underline underline-offset-4">
+            <Link href="/app/key" className="inline-flex min-h-11 items-center gap-1 font-semibold text-brand underline underline-offset-4">
               {trialUsedUp ? en.trial.addKey : t.noKeyLink}
+              <ChevronRightIcon className="rtl:-scale-x-100" />
             </Link>
           </Notice>
         ) : null}
 
-        {onTrial && trial ? <p className="font-medium">{en.trial.leftUploads(trial.uploadsLeft)}</p> : null}
+        {onTrial && trial ? <p className="tabular font-medium">{en.trial.leftUploads(trial.uploadsLeft)}</p> : null}
 
-        <fieldset disabled={noKey || uploading || !ready} className="space-y-5 border-0 p-0">
+        <fieldset disabled={noKey || uploading || !ready} className="min-w-0 space-y-6 border-0 p-0">
           <legend className="sr-only">{t.uploadTitle}</legend>
-          <Field id="resume-file" label={t.fileLabel} hint={t.uploadHelp} error={fileError}>
-            {(f) => (
-              <input
-                ref={fileInput}
-                id={f.id}
-                type="file"
-                accept="application/pdf,.pdf"
-                aria-describedby={f.describedBy}
-                aria-invalid={f.invalid || undefined}
-                onChange={(e) => {
-                  setFile(e.target.files?.[0] ?? null);
-                  setFileError(null);
-                }}
-                className="block w-full min-h-11 rounded-lg border border-line bg-surface p-2 text-base file:me-3 file:min-h-8 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand-soft file:px-3 file:py-1 file:font-semibold file:text-brand"
-              />
-            )}
-          </Field>
+          <DropZone
+            inputRef={fileInput}
+            file={file}
+            error={fileError}
+            disabled={noKey || uploading || !ready}
+            onFile={(f) => {
+              setFile(f);
+              setFileError(null);
+            }}
+          />
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <Checkbox
               id="resume-consent"
               checked={consent}
@@ -262,19 +296,21 @@ export function ResumeView() {
               }
             />
             {consentError ? (
-              <p id="resume-consent-error" className="text-sm font-medium text-danger">
-                {consentError}
+              <p id="resume-consent-error" className="flex items-start gap-1.5 ps-8 text-sm font-medium text-danger">
+                <BlockIcon className="mt-0.5 shrink-0" />
+                <span>{consentError}</span>
               </p>
             ) : null}
           </div>
 
-          <Button id="upload-resume" onClick={onUpload}>
-            {uploading ? <Spinner /> : null}
+          <Button id="upload-resume" variant={lead ? "primary" : "secondary"} onClick={onUpload} loading={uploading}>
             {t.uploadButton}
           </Button>
         </fieldset>
 
-        <div role="status" aria-live="polite" className="space-y-3">
+        {/* Kept rendered while empty, so the status is announced; the negative margin
+            cancels the card's stack gap while it is empty. */}
+        <div role="status" aria-live="polite" className="space-y-4 empty:-mt-6">
           {uploading ? (
             <Notice tone="info">
               <span className="flex items-center gap-2">
@@ -293,70 +329,122 @@ export function ResumeView() {
           </div>
         ) : null}
       </Card>
+    );
+  };
 
-      <h2 id="facts-heading" tabIndex={-1} className="font-heading text-3xl font-semibold">
-        {t.factsTitle}
-      </h2>
+  /* ---------- Render ---------- */
 
-      {loading ? (
-        <LoadingBlock label={en.common.loading} lines={6} />
+  const showSkeleton = !booted || loading;
+
+  return (
+    <div className="space-y-10 sm:space-y-12">
+      {showSkeleton ? (
+        <ResumeSkeleton />
       ) : loadError || !facts ? (
-        <ErrorBlock message={loadError?.message ?? en.common.loadError} retryLabel={en.common.retry} onRetry={() => setNonce((n) => n + 1)} />
+        <>
+          <ErrorState
+            title={t.loadErrorTitle}
+            description={loadError?.message ?? en.common.loadError}
+            hint={t.loadErrorHint}
+            retryLabel={en.common.retry}
+            onRetry={() => setNonce((n) => n + 1)}
+          />
+          {uploadCard("error")}
+        </>
       ) : (
         <>
-          {counts.total === 0 ? (
-            <Card className="space-y-1">
-              <p className="font-heading text-xl font-semibold">{t.emptyTitle}</p>
-              <p className="max-w-[65ch] text-muted">{t.emptyBody}</p>
-            </Card>
-          ) : null}
-          <FactEditor facts={facts} onChange={onChange} announce={announce} />
+          {/* Progress: the one place the total is written out, and the next step. */}
+          <Card className="space-y-4">
+            <Meter
+              progress
+              label={t.meterLabel}
+              valueText={t.summaryBar(counts.confirmed, counts.total)}
+              value={counts.confirmed}
+              max={Math.max(counts.total, 1)}
+            />
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              {canTailor ? (
+                <Link href="/app/tailor" className={buttonClass("secondary")}>
+                  {t.toTailoring}
+                  <ChevronRightIcon className="rtl:-scale-x-100" />
+                </Link>
+              ) : (
+                <p className="max-w-[60ch] text-sm text-muted">{t.needBullet}</p>
+              )}
+            </div>
+          </Card>
 
-          <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-surface px-4 py-3 sm:-mx-6 sm:px-6">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <p className="font-semibold">{t.summaryBar(counts.confirmed, counts.total)}</p>
-              <p className={`flex items-center gap-1.5 text-sm font-medium ${dirty ? "text-warn" : "text-muted"}`}>
-                {dirty ? <AlertIcon /> : <CheckIcon />}
-                {saving ? t.saving : dirty ? t.unsaved : t.allSaved}
-              </p>
-              <div className="flex flex-wrap items-center gap-3 sm:ms-auto">
-                {canTailor ? (
-                  <Link href="/app/tailor" className={buttonClass("secondary")}>
-                    {t.toTailoring}
-                  </Link>
-                ) : (
-                  <p className="max-w-[28ch] text-sm text-muted">{t.needBullet}</p>
-                )}
-                <Button id="save-facts" onClick={onSave} loading={saving}>
-                  {saving ? <Spinner /> : null}
+          {startedEmpty ? uploadCard("empty") : null}
+
+          <div className="space-y-8">
+            <div className="space-y-8">
+              <h2 id="facts-heading" tabIndex={-1} className="font-serif text-3xl font-semibold text-balance text-ink">
+                {t.factsTitle}
+              </h2>
+
+              <FactEditor facts={facts} generation={generation} onChange={onChange} announce={announce} />
+
+              {needStorage && !consentState.loading ? (
+                <div className="space-y-1 rounded-lg border border-line bg-surface-2 p-4 sm:p-6">
+                  <p className="text-overline text-muted">{t.storageTitle}</p>
+                  <Checkbox
+                    id="storage-consent"
+                    checked={storageAgreed}
+                    onChange={(e) => {
+                      setStorageAgreed(e.target.checked);
+                      if (e.target.checked) setSaveMessage(null);
+                    }}
+                    label={
+                      <>
+                        {en.consentStorage.lead}{" "}
+                        <Link href="/privacy" target="_blank" className="inline-block min-h-6 font-semibold text-brand underline underline-offset-4">
+                          {en.consent.linkText}
+                        </Link>
+                      </>
+                    }
+                  />
+                </div>
+              ) : null}
+            </div>
+
+            {/* Save bar: in the normal flow at every width, after the facts, so it never
+                covers a focused field (WCAG 2.4.11). The progress meter above stays the anchor. */}
+            <div className="rounded-lg border border-line bg-surface p-3 shadow-1 sm:px-4">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                <p className="tabular text-sm font-semibold text-ink">{t.progressShort(counts.confirmed, counts.total)}</p>
+                <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+                  {/* Errors are announced here; success is announced once, by the toast,
+                      so the "Facts saved." line below is visible but not live. */}
+                  <div role="status" aria-live="polite" className="empty:-mt-1">
+                    {saveMessage?.tone === "danger" ? (
+                      <p className="flex items-start gap-1.5 text-sm font-medium text-danger">
+                        <BlockIcon className="mt-0.5 shrink-0" />
+                        <span>{saveMessage.text}</span>
+                      </p>
+                    ) : null}
+                  </div>
+                  {saveMessage?.tone === "ok" ? (
+                    <p className="flex items-start gap-1.5 text-sm font-medium text-ok">
+                      <CheckIcon className="mt-0.5 shrink-0" />
+                      <span>{saveMessage.text}</span>
+                    </p>
+                  ) : null}
+                  {saveMessage?.hint ? <p className="text-sm text-muted">{saveMessage.hint}</p> : null}
+                  {!saveMessage ? (
+                    <p className={cn("flex items-center gap-1.5 text-sm font-medium", dirty ? "text-warn" : "text-muted")}>
+                      {dirty ? <AlertIcon className="shrink-0" /> : <CheckIcon className="shrink-0" />}
+                      {saving ? t.saving : dirty ? t.unsaved : t.allSaved}
+                    </p>
+                  ) : null}
+                </div>
+                <Button id="save-facts" onClick={onSave} loading={saving} className="ms-auto">
                   {t.saveFacts}
                 </Button>
               </div>
             </div>
-            {needStorage && !consentState.loading ? (
-              <div className="mt-3">
-                <Checkbox
-                  id="storage-consent"
-                  checked={storageAgreed}
-                  onChange={(e) => {
-                    setStorageAgreed(e.target.checked);
-                    if (e.target.checked) setSaveMessage(null);
-                  }}
-                  label={
-                    <>
-                      {en.consentStorage.lead}{" "}
-                      <Link href="/privacy" target="_blank" className="inline-block min-h-6 font-semibold text-brand underline underline-offset-4">
-                        {en.consent.linkText}
-                      </Link>
-                    </>
-                  }
-                />
-              </div>
-            ) : null}
-            <div role="status" aria-live="polite" className="mt-2 empty:hidden">
-              {saveMessage ? <Notice tone={saveMessage.tone}>{saveMessage.text}</Notice> : null}
-            </div>
           </div>
+
+          {!startedEmpty ? uploadCard("reupload") : null}
         </>
       )}
 

@@ -24,11 +24,16 @@ import {
   assertCleanStart,
   assertTargets,
   describeAxe,
+  hideDevOverlay,
   noHorizontalScroll,
+  observeLayoutShift,
   runAxe,
   smallTargets,
   tabTo,
+  takeLayoutShift,
+  walkFocusCover,
 } from "./helpers.mjs";
+import { CLS_BUDGET } from "./quality-lib.mjs";
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 process.env.CAREER_OPS_CODE_ROOT ||= path.resolve(appDir, "../../packages/engine");
@@ -53,6 +58,15 @@ const JD = [
 ].join(" ");
 const NEW_WORDING = "Managed and mentored a team of 4 analysts";
 const FAITHFUL_WORDING = "Cut month-end close time by 30% with SQL and Power BI reporting";
+
+// Accessible names and paths of the phone tab bar.
+const TABS = [
+  ["Home", "/app"],
+  ["Resume and facts", "/app/resume"],
+  ["Tailor", "/app/tailor"],
+  ["AI key", "/app/key"],
+  ["Privacy", "/app/privacy"],
+];
 
 const squash = (s) => s.replace(/\s+/g, "");
 
@@ -166,6 +180,10 @@ let failures = 0;
 let currentPage = null;
 const axeFindings = [];
 const sizeFindings = [];
+const shiftFindings = [];
+const coverFindings = [];
+let shiftReadings = 0;
+let focusStops = 0;
 const pageErrors = [];
 const consoleErrors = [];
 const cspViolations = [];
@@ -214,6 +232,9 @@ function watch(page) {
 
 async function newContext(options = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true, baseURL: base, ...options });
+  // Every page of the context, including ones opened later, records its layout shifts.
+  await ctx.addInitScript(observeLayoutShift);
+  await ctx.addInitScript(hideDevOverlay);
   const page = await ctx.newPage();
   watch(page);
   currentPage = page;
@@ -263,21 +284,47 @@ function logGeneratedMtimes() {
   }
 }
 
-/** At every screen state: axe in light and dark, target sizes, and a screenshot. */
+/** Layout shift since the last checkpoint or page load; over budget is a finding. */
+function noteShift(label, shift) {
+  shiftReadings++;
+  if (shift.value > CLS_BUDGET) shiftFindings.push(`[${label}] ${shift.value.toFixed(4)}\n${shift.sources.map((s) => `      ${s}`).join("\n")}`);
+}
+
+/** Tab through the screen looking for focus under a sticky or fixed layer, then start the shift count over. */
+async function checkFocusCover(page, label) {
+  // Toasts are fixed, but leave by themselves after 5 s, so the walk starts once they have gone (axe, target sizes
+  // and the screenshot have already seen them). Bounded: a toast that stays is walked against, and reported.
+  await page.waitForFunction(() => !document.querySelector('section[aria-label="Notifications"]')?.childElementCount, null, { timeout: 10_000 }).catch(() => {});
+  const { stops, hidden, partly } = await walkFocusCover(page);
+  assert.ok(stops > 0, `${label}: Tab reached nothing`);
+  focusStops += stops;
+  // Any of the five probe points under a bar counts, not only a wholly hidden element.
+  for (const problem of [...hidden, ...partly]) coverFindings.push(`[${label}] ${problem}`);
+  // Whatever axe, the screenshots and the tabbing moved is not the product's shift.
+  await takeLayoutShift(page);
+}
+
+/** At every screen state: layout shift, axe in light and dark, target sizes, a screenshot, and focus under sticky bars. */
 async function checkpoint(page, label) {
+  // Read once, before anything below touches the page; a retry must not read the reset counter.
+  let shift = null;
   // The dev server reloads the page when a source file changes under it (other
   // people edit this tree while the suite runs); retry if that lands mid-check.
   for (let attempt = 1; ; attempt++) {
-    const mark = [axeFindings.length, sizeFindings.length];
+    const mark = [axeFindings.length, sizeFindings.length, coverFindings.length];
     try {
       await settle(page);
+      shift ??= await takeLayoutShift(page);
       await runAxe(page, appDir, label, axeFindings);
       for (const problem of await smallTargets(page)) sizeFindings.push(`[${label}] ${problem}`);
       await shot(page, label);
+      await checkFocusCover(page, label);
+      noteShift(label, shift);
       return;
     } catch (e) {
       axeFindings.length = mark[0];
       sizeFindings.length = mark[1];
+      coverFindings.length = mark[2];
       const transient = /context was destroyed|navigation|axe is not defined|reading 'run'/i.test(String(e));
       console.log(`     checkpoint "${label}" attempt ${attempt} failed (${String(e).split("\n")[0].slice(0, 120)})${transient && attempt < 6 ? ", retrying" : ""}`);
       if (attempt >= 6 || !transient) throw e;
@@ -379,8 +426,7 @@ async function enterKey(page) {
     await settle(page);
   }
   if ((await page.locator("#saved-key-title").count()) > 0) return;
-  await page.waitForSelector('#provider option[value="mock"]', { state: "attached" });
-  await page.locator("#provider").selectOption("mock");
+  await page.locator('input[name="provider"][value="mock"]').check();
   await page.locator("#llm-key").fill(MOCK_KEY);
   await page.getByRole("button", { name: "Check key", exact: true }).click();
   await page.getByText(/This key works/).waitFor();
@@ -389,7 +435,16 @@ async function enterKey(page) {
   await page.locator("#saved-key-title").waitFor();
 }
 
-/** Sign out with the header button and sign in as someone else, with client-side navigation only (no page load). */
+const accountButton = (page) => page.getByRole("button", { name: "Account menu" });
+
+/** Sign out from the account menu, opening it first. */
+async function signOut(page) {
+  const trigger = accountButton(page);
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+}
+
+/** Sign out with the account menu's button and sign in as someone else, with client-side navigation only (no page load). */
 async function switchUserWithoutReload(page, email, signOutButton) {
   await page.evaluate(() => {
     window.__noReload = true;
@@ -539,12 +594,13 @@ try {
     await nav(page, "AI key").click();
     await page.waitForURL("**/app/key");
     await settle(page);
-    await page.waitForSelector('#provider option[value="mock"]', { state: "attached" });
-    const labels = await page.locator("#provider option").allInnerTexts();
+    await page.waitForSelector('input[name="provider"][value="mock"]', { state: "attached" });
+    // Up to four providers are a radio group named "AI provider", not a select.
+    const labels = (await page.getByRole("group", { name: "AI provider" }).locator("label").allInnerTexts()).map((l) => l.trim());
     assert.ok(labels.includes("Test provider (development only)"), "the test provider is offered in development");
     await checkpoint(page, "key-before");
 
-    await page.locator("#provider").selectOption({ label: "Test provider (development only)" });
+    await page.getByRole("radio", { name: "Test provider (development only)", exact: true }).check();
     await page.locator("#llm-key").fill(WRONG_KEY);
     await page.getByRole("button", { name: "Check key", exact: true }).click();
     await page.getByText(/This key did not work/).waitFor();
@@ -958,6 +1014,10 @@ try {
       await assertTargets(p, "landing");
       await p.keyboard.press("Tab");
       let info = await assertFocusVisible(p, "landing second Tab");
+      // The wordmark is now a home link, ahead of Sign in.
+      assert.equal(info.text.trim(), "Rolewright");
+      await p.keyboard.press("Tab");
+      info = await assertFocusVisible(p, "landing third Tab");
       assert.match(info.text, /Sign in/);
       await p.keyboard.press("Enter");
       await p.waitForURL("**/sign-in");
@@ -992,10 +1052,12 @@ try {
       await go(p, "/app/key");
       await assertSkipLinkFirst(p, "key");
       await assertTargets(p, "key");
-      await p.waitForSelector('#provider option[value="mock"]', { state: "attached" });
-      await tabTo(p, "#provider");
-      for (let i = 0; i < 10 && (await p.locator("#provider").inputValue()) !== "mock"; i++) await p.keyboard.press("ArrowDown");
-      assert.equal(await p.locator("#provider").inputValue(), "mock", "chose the test provider with the arrow keys");
+      await p.waitForSelector('input[name="provider"][value="mock"]', { state: "attached" });
+      // The providers are a radio group: Tab enters it at the checked radio, the arrow keys move the choice.
+      await tabTo(p, 'input[name="provider"]');
+      const chosen = p.locator('input[name="provider"]:checked');
+      for (let i = 0; i < 10 && (await chosen.inputValue()) !== "mock"; i++) await p.keyboard.press("ArrowDown");
+      assert.equal(await chosen.inputValue(), "mock", "chose the test provider with the arrow keys");
       await tabTo(p, "#llm-key");
       await p.keyboard.type(WRONG_KEY);
       await tabTo(p, "#check-key");
@@ -1157,9 +1219,9 @@ try {
       await ctx.close();
       currentPage = page;
     }
-  });
+  }, { fatal: false });
 
-  await step("6. at 360 by 740: no sideways scroll on any screen, the menu opens and closes, review buttons are reachable", async () => {
+  await step("6. at 360 by 740: no sideways scroll on any screen, the tab bar and account menu work, review buttons are reachable", async () => {
     const anon = await newContext({ viewport: { width: 360, height: 740 } });
     try {
       for (const [url, label] of [["/", "landing"], ["/sign-in", "sign-in"]]) {
@@ -1195,16 +1257,44 @@ try {
       assert.ok(m.scroll <= m.client, `${label}: no horizontal scroll (${m.scroll} > ${m.client})`);
       await shot(page, label, { dark: false });
 
-      // The menu button.
-      const menu = page.getByRole("button", { name: /^(Menu|Close menu)$/ });
+      // The hamburger is gone: the five destinations sit in a bottom tab bar, always visible.
+      assert.equal(await page.getByRole("button", { name: /^(Menu|Close menu)$/ }).count(), 0, `${label}: no menu button`);
+      assert.equal(await page.getByRole("navigation", { name: "Main" }).count(), 1, `${label}: one Main navigation in the accessibility tree`);
+      for (const name of TABS.map(([n]) => n)) {
+        const link = nav(page, name);
+        assert.equal(await link.isVisible(), true, `${label}: the "${name}" tab is visible`);
+        const reachable = await link.evaluate((a) => {
+          const r = a.getBoundingClientRect();
+          return r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight && a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        });
+        assert.equal(reachable, true, `${label}: the "${name}" tab is on screen and not covered`);
+      }
+
+      // The account menu.
+      const menu = accountButton(page);
+      const signOutButton = page.getByRole("button", { name: "Sign out" });
       assert.equal(await menu.getAttribute("aria-expanded"), "false", `${label}: menu starts closed`);
-      assert.equal(await nav(page, "Privacy").isVisible(), false, `${label}: links hidden while closed`);
+      await signOutButton.waitFor({ state: "hidden" });
+      assert.equal(await signOutButton.isVisible(), false, `${label}: Sign out hidden while closed`);
       await menu.click();
       assert.equal(await menu.getAttribute("aria-expanded"), "true", `${label}: aria-expanded true when open`);
-      assert.equal(await nav(page, "Privacy").isVisible(), true, `${label}: links visible when open`);
+      await signOutButton.waitFor();
+      assert.equal(await signOutButton.isVisible(), true, `${label}: Sign out visible when open`);
+      const open = await noHorizontalScroll(page);
+      assert.ok(open.scroll <= open.client, `${label}: no horizontal scroll with the menu open (${open.scroll} > ${open.client})`);
       if (label === "key-saved") await shot(page, "menu-open", { dark: false });
       await menu.click();
       assert.equal(await menu.getAttribute("aria-expanded"), "false", `${label}: aria-expanded false when closed`);
+    }
+
+    // Each tab leads to its screen and marks itself current.
+    for (const [name, path_] of TABS) {
+      await nav(page, name).click();
+      await page.waitForURL(`${base}${path_}`);
+      await settle(page);
+      await poll(async () => (await nav(page, name).getAttribute("aria-current")) === "page", `the "${name}" tab is marked current`);
+      const m = await noHorizontalScroll(page);
+      assert.ok(m.scroll <= m.client, `${name} from the tab bar: no horizontal scroll (${m.scroll} > ${m.client})`);
     }
 
     // The home segment card saved (the loop above saw it unset), and the privacy screen's export card.
@@ -1247,7 +1337,7 @@ try {
     const small = await smallTargets(page);
     assert.deepEqual(small, [], "targets at 360 wide");
     await page.setViewportSize({ width: 1280, height: 800 });
-  });
+  }, { fatal: false });
 
   await step("j. sign-out clears the key: another user signing in in the same tab, without a reload, has no key", async () => {
     const third = await newContext();
@@ -1256,13 +1346,13 @@ try {
       await enterKey(third.page);
       await assertNoStoredKey(third.page, "key in use");
       // Same person signing back in: only the sign-out clearing the key can explain "no key".
-      const signOut = () => third.page.getByRole("button", { name: "Sign out" }).click();
-      await switchUserWithoutReload(third.page, "chitra.e2e@example.com", signOut);
+      const signOutThird = () => signOut(third.page);
+      await switchUserWithoutReload(third.page, "chitra.e2e@example.com", signOutThird);
       await assertNoKeyInUse(third.page, "after sign-out and signing back in as the same user");
       await assertNoStoredKey(third.page, "after signing back in");
       // A different person: the owner change drops it too.
       await enterKey(third.page);
-      await switchUserWithoutReload(third.page, "dev.e2e@example.com", signOut);
+      await switchUserWithoutReload(third.page, "dev.e2e@example.com", signOutThird);
       await assertNoKeyInUse(third.page, "after sign-out and a different sign-in");
       await assertNoStoredKey(third.page, "after switching user");
     } catch (err) {
@@ -1371,9 +1461,13 @@ try {
     await nav(page, "Privacy").click();
     await page.waitForURL("**/app/privacy");
     await settle(page);
-    const del = page.getByRole("button", { name: "Delete my account and data" });
-    assert.equal(await del.isDisabled(), true, "starts disabled");
     await checkpoint(page, "privacy");
+    const del = page.getByRole("button", { name: "Delete my account and data" });
+    assert.equal(await del.count(), 0, "no delete button before the dialog is opened");
+    await page.getByRole("button", { name: "Delete account", exact: true }).click();
+    await page.locator("#delete-confirm").waitFor();
+    assert.equal(await del.isDisabled(), true, "starts disabled");
+    await checkpoint(page, "privacy-delete-dialog");
     await page.locator("#delete-confirm").fill("delete");
     assert.equal(await del.isDisabled(), true, "lowercase does not unlock it");
     await page.locator("#delete-confirm").fill("DELETE");
@@ -1394,7 +1488,7 @@ try {
     assert.equal(await page.evaluate(() => window.__noReload === true), true, "no page load happened");
     await assertNoKeyInUse(page, "after deleting the account");
     await go(page, "/app");
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await page.waitForURL(`${base}/`, { timeout: 60_000 });
     await go(page, "/app");
     assert.match(new URL(page.url()).pathname, /^\/sign-in/, "/app redirects to sign-in once signed out");
@@ -1414,6 +1508,24 @@ try {
     "5b. every interactive element is at least 24 by 24 CSS pixels",
     async () => {
       assert.deepEqual(sizeFindings, [], "controls smaller than 24x24");
+    },
+    { fatal: false },
+  );
+  await step(
+    "10. layout shift under 0.02 at every checkpoint",
+    async () => {
+      console.log(`     ${shiftReadings} readings`);
+      assert.ok(shiftReadings > 0, "layout shift was measured");
+      assert.equal(shiftFindings.length, 0, `${shiftFindings.length} checkpoint(s) over ${CLS_BUDGET}:\n  ${shiftFindings.join("\n  ")}`);
+    },
+    { fatal: false },
+  );
+  await step(
+    "11. focused element never hidden under sticky bars",
+    async () => {
+      console.log(`     ${focusStops} tab stops checked`);
+      assert.ok(focusStops > 0, "focus was walked");
+      assert.deepEqual(coverFindings, [], "focused elements under a sticky or fixed layer");
     },
     { fatal: false },
   );
@@ -1441,8 +1553,11 @@ try {
 }
 
 async function checkpointOnly(page, label) {
+  await settle(page);
+  noteShift(label, await takeLayoutShift(page));
   await runAxe(page, appDir, label, axeFindings);
   await shot(page, label);
+  await checkFocusCover(page, label);
 }
 
 const passed = steps.filter(([, ok]) => ok).length;

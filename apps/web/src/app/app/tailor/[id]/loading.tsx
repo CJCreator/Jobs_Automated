@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/page-skeleton";
+import { ReviewSkeleton } from "@/components/review/review-skeleton";
 
 export default function Loading() {
-  return <PageSkeleton lines={8} />;
+  return <ReviewSkeleton />;
 }

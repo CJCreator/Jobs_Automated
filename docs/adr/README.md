@@ -24,5 +24,6 @@ One file per decision. A decision is changed by a new ADR that supersedes it, ne
 | [0016](0016-success-metrics.md) | Success measured as ATS keyword match and callbacks, separately | Accepted |
 | [0017](0017-agent-delivery-model.md) | Delivery: an advisor model plans and reviews, worker agents build, the owner gates each phase | Accepted (amended by 0018) |
 | [0018](0018-build-then-test.md) | Delivery from Phase 1: build all tasks in parallel, run the full test suites once at the end | Accepted |
+| [0020](0020-design-system.md) | Design system (OKLCH tokens, self-hosted variable fonts, bottom tab bar on mobile) and app redesign | Proposed |
 
 Template: [`template.md`](template.md).

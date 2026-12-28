@@ -1,5 +1,11 @@
-import { PageSkeleton } from "@/components/page-skeleton";
+import { ResumeHeader } from "@/components/resume/resume-header";
+import { ResumeSkeleton } from "@/components/resume/resume-skeleton";
 
 export default function Loading() {
-  return <PageSkeleton lines={9} />;
+  return (
+    <div className="space-y-8">
+      <ResumeHeader />
+      <ResumeSkeleton />
+    </div>
+  );
 }

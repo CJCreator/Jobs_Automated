@@ -7,3 +7,4 @@ node_modules/
 tsconfig.tsbuildinfo
 next-env.d.ts
 tests/e2e/artifacts/
+tests/e2e/quality-artifacts/

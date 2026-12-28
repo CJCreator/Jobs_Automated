@@ -1,70 +1,100 @@
 @import "tailwindcss";
 
-/* Design tokens. Light is the default; dark follows the system unless the
-   page is forced with .light or .dark on <html>. */
+/* Design tokens (docs/design-system.md, ADR 0020). Light is the default; dark
+   follows the system. Components use token classes, never raw colours.
+   tests/design-tokens.test.mjs checks the text and border contrast pairs. */
 :root {
-  --bg: #faf7f2;
-  --surface: #ffffff;
-  --ink: #1c1b22;
-  --muted: #5b5866;
-  --line: #e4ded3;
-  --brand: #2f3a8f;
-  --brand-ink: #ffffff;
-  --brand-soft: #e7e9f8;
-  --ok: #17694a;
-  --ok-soft: #e3f2ea;
-  --warn: #9a4b00;
-  --warn-soft: #fbeedd;
-  --danger: #a4262c;
-  --danger-ink: #ffffff;
-  --danger-soft: #fbe6e7;
-  --add-bg: #e3f2ea;
-  --remove-bg: #fbe6e7;
-  --font-heading: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: oklch(98.2% 0.006 85);
+  --surface: oklch(100% 0 0);
+  --surface-2: oklch(96.4% 0.008 85);
+  --surface-3: oklch(100% 0 0);
+  --ink: oklch(22% 0.018 280);
+  --muted: oklch(46% 0.018 280);
+  --subtle: oklch(55% 0.016 280);
+  --line: oklch(90.5% 0.012 85);
+  --line-strong: oklch(60% 0.016 280);
+  --brand: oklch(40% 0.15 275);
+  --brand-hover: oklch(34% 0.15 275);
+  --brand-ink: oklch(99% 0 0);
+  --brand-soft: oklch(95% 0.028 275);
+  --ok: oklch(44% 0.1 160);
+  --ok-soft: oklch(95.5% 0.035 160);
+  --warn: oklch(48% 0.11 60);
+  --warn-soft: oklch(96% 0.04 80);
+  --danger: oklch(48% 0.17 25);
+  --danger-soft: oklch(95.5% 0.03 20);
+  --danger-ink: oklch(99% 0 0);
+  --add-bg: var(--ok-soft);
+  --remove-bg: var(--danger-soft);
+  --scrim: oklch(20% 0.02 280 / 0.45);
+  --focus: var(--brand);
+
+  /* Elevation. The inset highlight is light only. */
+  --shadow-1: 0 1px 2px oklch(20% 0.02 280 / 0.06), inset 0 1px 0 oklch(100% 0 0 / 0.6);
+  --shadow-2: 0 1px 2px oklch(20% 0.02 280 / 0.06), 0 4px 12px oklch(20% 0.02 280 / 0.06);
+  --shadow-3: 0 2px 4px oklch(20% 0.02 280 / 0.06), 0 12px 32px oklch(20% 0.02 280 / 0.14);
+
+  --z-base: 0;
+  --z-raised: 10;
+  --z-header: 30;
+  --z-popover: 40;
+  --z-overlay: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+  --z-skip: 80;
+
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --dur-4: 480ms;
+
+  /* Shell bars. */
+  --header-h: 56px;
+  --tabbar-h: calc(64px + env(safe-area-inset-bottom, 0px));
+  /* Where toasts sit above the bottom edge below md. A docked bar raises it. */
+  --toast-offset: calc(var(--tabbar-h) + 16px);
+
+  /* Landing hero only: a 2% noise layer (against banding) over a low-chroma mesh. */
+  --hero-mesh:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.02'/%3E%3C/svg%3E"),
+    radial-gradient(60% 80% at 12% 0%, var(--brand-soft), transparent 70%),
+    radial-gradient(50% 70% at 92% 8%, var(--warn-soft), transparent 70%),
+    radial-gradient(70% 60% at 60% 100%, var(--ok-soft), transparent 70%);
+
   color-scheme: light;
 }
 
-:root.dark {
-  --bg: #14131a;
-  --surface: #1d1c25;
-  --ink: #ecebf3;
-  --muted: #aba8ba;
-  --line: #34323f;
-  --brand: #9aa5ff;
-  --brand-ink: #10112b;
-  --brand-soft: #262a55;
-  --ok: #5fd3a1;
-  --ok-soft: #173126;
-  --warn: #f0a55a;
-  --warn-soft: #3a2a15;
-  --danger: #ff8a90;
-  --danger-ink: #2a0709;
-  --danger-soft: #3d1b1e;
-  --add-bg: #173126;
-  --remove-bg: #3d1b1e;
-  color-scheme: dark;
+@media (min-width: 48rem) {
+  :root {
+    --header-h: 64px;
+    --tabbar-h: 0px;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    --bg: #14131a;
-    --surface: #1d1c25;
-    --ink: #ecebf3;
-    --muted: #aba8ba;
-    --line: #34323f;
-    --brand: #9aa5ff;
-    --brand-ink: #10112b;
-    --brand-soft: #262a55;
-    --ok: #5fd3a1;
-    --ok-soft: #173126;
-    --warn: #f0a55a;
-    --warn-soft: #3a2a15;
-    --danger: #ff8a90;
-    --danger-ink: #2a0709;
-    --danger-soft: #3d1b1e;
-    --add-bg: #173126;
-    --remove-bg: #3d1b1e;
+  :root {
+    --bg: oklch(16.5% 0.012 280);
+    --surface: oklch(20.5% 0.014 280);
+    --surface-2: oklch(24% 0.016 280);
+    --surface-3: oklch(27.5% 0.018 280);
+    --ink: oklch(94% 0.008 280);
+    --muted: oklch(74% 0.014 280);
+    --subtle: oklch(66% 0.014 280);
+    --line: oklch(31% 0.016 280);
+    --line-strong: oklch(56% 0.016 280);
+    --brand: oklch(76% 0.11 275);
+    --brand-hover: oklch(82% 0.09 275);
+    --brand-ink: oklch(18% 0.04 275);
+    --brand-soft: oklch(28% 0.06 275);
+    --ok: oklch(80% 0.12 160);
+    --ok-soft: oklch(26% 0.04 160);
+    --warn: oklch(82% 0.11 75);
+    --warn-soft: oklch(28% 0.045 70);
+    --danger: oklch(76% 0.13 22);
+    --danger-soft: oklch(28% 0.06 22);
+    --danger-ink: oklch(18% 0.04 22);
+    --scrim: oklch(5% 0.01 280 / 0.6);
+    --shadow-1: 0 1px 2px oklch(20% 0.02 280 / 0.06);
     color-scheme: dark;
   }
 }
@@ -72,10 +102,15 @@
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
   --color-ok: var(--ok);
@@ -87,43 +122,179 @@
   --color-danger-soft: var(--danger-soft);
   --color-add: var(--add-bg);
   --color-remove: var(--remove-bg);
-  --font-heading: var(--font-heading);
-  --font-sans: var(--font-body);
+  --color-scrim: var(--scrim);
+  --color-focus: var(--focus);
+
+  /* --font-sans and --font-serif are set on <html> by next/font (layout.tsx). */
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-heading: var(--font-serif);
+
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
 }
 
-html {
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 100%;
-  line-height: 1.6;
-  -webkit-text-size-adjust: 100%;
+@theme static {
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: linear(0, 0.35 12%, 0.72 24%, 0.94 36%, 1.03 48%, 1.02 62%, 1);
+  --default-transition-duration: 120ms;
+
+  --container-shell: 72rem;
+  --container-page: 56rem;
+  --container-read: 42rem;
+
+  --text-overline: 0.75rem;
+  --text-overline--line-height: 1rem;
+  --text-overline--letter-spacing: 0.08em;
+  --text-overline--font-weight: 600;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-xs--letter-spacing: 0.01em;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-lg--letter-spacing: -0.005em;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: clamp(1.375rem, 1.2rem + 0.6vw, 1.625rem);
+  --text-2xl--line-height: 1.25;
+  --text-2xl--letter-spacing: -0.01em;
+  --text-3xl: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+  --text-3xl--line-height: 1.15;
+  --text-3xl--letter-spacing: -0.015em;
+  --text-display: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.02em;
 }
 
-body {
-  min-height: 100dvh;
-  background: var(--bg);
-  overflow-wrap: anywhere;
+@utility z-base {
+  z-index: var(--z-base);
+}
+@utility z-raised {
+  z-index: var(--z-raised);
+}
+@utility z-header {
+  z-index: var(--z-header);
+}
+@utility z-popover {
+  z-index: var(--z-popover);
+}
+@utility z-overlay {
+  z-index: var(--z-overlay);
+}
+@utility z-modal {
+  z-index: var(--z-modal);
+}
+@utility z-toast {
+  z-index: var(--z-toast);
+}
+@utility z-skip {
+  z-index: var(--z-skip);
 }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-heading);
-  line-height: 1.2;
-  letter-spacing: -0.005em;
-  text-wrap: balance;
+/* The theme size `text-overline` sets size, leading, tracking and weight; the
+   overline style is also uppercase, so the size utility carries it too (the
+   `.overline` class below does the same). */
+@utility text-overline {
+  text-transform: uppercase;
 }
 
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 100%;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    /* Keeps a focused element clear of the sticky header and tab bar. */
+    scroll-padding-top: calc(var(--header-h) + 16px);
+    scroll-padding-bottom: calc(var(--tabbar-h) + 16px);
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--bg);
+    overflow-wrap: anywhere;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif), Georgia, serif;
+    font-feature-settings: normal;
+    font-optical-sizing: auto;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+}
+
+@layer components {
+  /* Translucent bars (header, tab bar). */
+  .glass {
+    background: color-mix(in oklab, var(--surface) 80%, transparent);
+    backdrop-filter: blur(12px);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    .glass {
+      background: var(--surface);
+    }
+  }
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background: var(--line);
+    border-radius: var(--radius-md);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--surface-2), transparent);
+    transform: translateX(-100%);
+    animation: skeleton 1.6s ease-in-out infinite;
+  }
+}
+
+/* The section label above a title. Unlayered so it also cancels Tailwind's
+   built-in `overline` text decoration, which shares the class name. */
+.overline {
+  text-decoration-line: none;
+  text-transform: uppercase;
+  font-size: var(--text-overline);
+  line-height: var(--text-overline--line-height);
+  letter-spacing: var(--text-overline--letter-spacing);
+  font-weight: var(--text-overline--font-weight);
+}
+
+/* Unlayered, so `outline-none` on a component cannot remove the ring. */
 :focus-visible {
-  outline: 3px solid var(--brand);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 4px;
-}
-
-/* Keep the ring visible against filled buttons too. */
-.btn-fill:focus-visible {
-  outline-color: var(--ink);
 }
 
 main:focus {
@@ -147,11 +318,12 @@ main:focus {
   position: absolute;
   inset-inline-start: 1rem;
   inset-block-start: -4rem;
-  z-index: 100;
-  padding: 0.6rem 1rem;
+  z-index: var(--z-skip);
+  padding: 0.75rem 1rem;
   background: var(--brand);
   color: var(--brand-ink);
-  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
   font-weight: 600;
 }
 .skip-link:focus {
@@ -159,18 +331,9 @@ main:focus {
 }
 
 @keyframes skeleton {
-  0%,
-  100% {
-    opacity: 0.55;
+  to {
+    transform: translateX(100%);
   }
-  50% {
-    opacity: 1;
-  }
-}
-.skeleton {
-  background: var(--line);
-  border-radius: 0.5rem;
-  animation: skeleton 1.6s ease-in-out infinite;
 }
 
 @keyframes spin {
@@ -206,7 +369,30 @@ del.diff-remove + ins.diff-add {
 del.diff-remove,
 ins.diff-add {
   padding-inline: 0.15em;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+  .skeleton,
+  .skip-link {
+    border: 1px solid CanvasText;
+  }
+  .glass {
+    background: Canvas;
+    backdrop-filter: none;
+  }
+  button:disabled {
+    color: GrayText;
+    border-color: GrayText;
+  }
+  /* Selection must not rely on a background alone. */
+  [data-selected="true"],
+  [data-radio-card]:has(:checked) {
+    border: 2px solid Highlight;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

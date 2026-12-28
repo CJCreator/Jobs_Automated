@@ -303,3 +303,38 @@ The orchestrator appends one line per merged task: task ID, task branch, advisor
     - seniority words "finance head", "team leader", "supervisor", "in-charge", "partner" and "controller";
     - accented look-alikes such as "sénior";
     - a phrase-valued attest for seniority words that appear in the user's own bullet.
+
+### Redesign workstream (ADR 0020, proposed)
+
+The owner asked for a full visual and interaction redesign on 2026-12-27. The build contract is `apps/web/docs/design-system.md`.
+
+Review: the orchestrator checked each diff for behaviour drift. Behaviour drift means key storage, the sign-out key clear, the fact gate, the erasure gates and the locked notice copy. The advisor reviewed the approach and the whole merged result, but did not review each diff. An independent diff review of `da0a367..HEAD` runs before the owner report.
+
+| Task | Branch | Verdict | Merge |
+|---|---|---|---|
+| RD-W0-A tokens, fonts, icons, primitives | `worktree-agent-a8308980…` | approve, with fixes at merge (manifest colours, font features) | `5539a2a`, `0a62dd1` |
+| RD-W0-B feedback, overlay, navigation, layout components | `worktree-agent-a02887d7…` | approve | `5535cb4` |
+| RD-W0-C quality harness (`npm run test:quality`) | `worktree-agent-a3e66f9b…` | approve | `193b231` |
+| RD-W1-E AI key and privacy | `worktree-agent-aee5b892…` | approve, with a fix at merge (the delete dialog uses the locked `deleteBody`, not a paraphrase) | `1ded1d1` |
+| RD-W1-B public pages and share image | `worktree-agent-a68c780a…` | approve | `29afeb7` |
+| RD-W1-D tailor and review | `worktree-agent-a4363767…` | approve | `4233a15` |
+| RD-W1-A shell and home | `worktree-agent-a7a3600b…` | approve | `886f57b` |
+| RD-W1-C resume and facts | `worktree-agent-abe7e52a…` | approve; the save bar is moved into the page flow in W2-A | `8017917` |
+| RD-W2-A integration fixes, plus the independent review's six findings | `worktree-agent-adb9c96e…` | The worker hit a usage limit after committing items 1–9 and most of the review fixes. The orchestrator committed its work in progress and finished the last item (hotkeys stay off while a dialog is open). No independent review; the full suites below are the check. | `6454684` |
+| RD-W2-B e2e suite updated to the new UI, with layout-shift and obscured-focus checks | `worktree-agent-ad94cafa…` (continued from the cut-off `aaed7357…`) | approve. 3 assertions replaced with equivalents, 15 added, none removed. **Beyond locators:** steps 5 and 6 are non-fatal (a failure still fails the run, but the security steps after them still run); visually hidden radios are measured by their label; the Next dev overlay is hidden; the focus walk waits for toasts to leave (a recorded trade-off). | `5262ab9` |
+| RD-W2-F fixes for the e2e findings: account-menu name, 24px controls, review bar in flow, no collapse on decide, provider hydration | `worktree-agent-a2ae5463…` | No independent review; the full suites below are the check | `5593858` |
+
+**Redesign test wave (2026-12-28, head `cab0cd8`, baselines `a0407b5`):**
+
+| Suite | Result |
+|---|---|
+| typecheck | clean |
+| `npm test` | 876 pass, 0 fail, 7 skipped |
+| `build` | ok |
+| `test:flow` | 18 of 18 |
+| `test:prod` | 17 of 17 |
+| `test:e2e` | first run: step a hit the pre-existing dev-server flake ("Execution context was destroyed"; the retry code predates the redesign, `0b919c3`). Rerun: 24 of 24. |
+| `test:quality` | cls 26/26, reflow 26/26, focus 52/52, visual 39/39 after a reviewed baseline refresh |
+| engine lint | 1,953 files ok |
+| engine `test-all --quick` | 19,734 pass, 0 fail, 22 warnings |
+| CI | not run: `app-ci.yml` runs on pull requests only, and no pull request has been opened |

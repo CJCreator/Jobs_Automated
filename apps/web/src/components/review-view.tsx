@@ -1,13 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, apiBlob, ApiError } from "@/lib/client/api";
 import { download } from "@/lib/client/download";
-import type { CheckIssue, Coverage, SuggestionAction, Tailoring } from "@/lib/client/types";
+import type { CheckIssue, Coverage, Suggestion, SuggestionAction, Tailoring } from "@/lib/client/types";
 import { KeywordCoverage } from "@/components/keyword-coverage";
+import { ReviewActionBar } from "@/components/review/review-action-bar";
+import { matchesFilter, useReviewFilter, type ReviewFilter } from "@/components/review/review-filter";
+import { ReviewSkeleton } from "@/components/review/review-skeleton";
+import { ShortcutsHint } from "@/components/review/shortcuts-hint";
 import { SuggestionCard } from "@/components/suggestion-card";
-import { Button, buttonClass, Card, ErrorBlock, LoadingBlock, Notice, Spinner } from "@/components/ui/primitives";
+import { EmptyState, ErrorState, useToast } from "@/components/ui/feedback";
+import { ChevronDownIcon, SparkleIcon } from "@/components/ui/icons";
+import { PageHeader, Stat } from "@/components/ui/layout";
+import { Breadcrumbs, SegmentedControl } from "@/components/ui/navigation";
+import { Button, buttonClass, Card, Notice } from "@/components/ui/primitives";
+import { useHotkeys } from "@/components/ui/use-hotkeys";
 import { en } from "@/i18n/en";
 
 const t = en.app.review;
@@ -33,10 +42,19 @@ function groupIssues(issues: CheckIssue[], known: { id: string }[]) {
   return groups;
 }
 
-/** The suggestion's 1-based place in the list, as its card is numbered. */
+/** The suggestion's 1-based place in the full list, as its card is numbered (filters never renumber). */
 function lineNumber(suggestions: { id: string }[], sid: string) {
   return suggestions.findIndex((s) => s.id === sid) + 1;
 }
+
+/**
+ * Controls inside the list keep clear of the action bar when focus scrolls them
+ * into view: below md the bar is docked at the bottom.
+ */
+const clearOfBar =
+  "[&_:is(li,button,a,input,textarea,summary)]:scroll-mb-32 md:[&_:is(li,button,a,input,textarea,summary)]:scroll-mb-0";
+
+const CARD_SELECTOR = '[data-review-list] > li[id^="sug-"]';
 
 export function ReviewView({ id }: { id: string }) {
   const [tailoring, setTailoring] = useState<Tailoring | null>(null);
@@ -51,6 +69,20 @@ export function ReviewView({ id }: { id: string }) {
   const [exporting, setExporting] = useState(false);
   const [exportProblem, setExportProblem] = useState<{ message: string; issues: CheckIssue[] } | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+
+  const [filter, setFilter] = useReviewFilter();
+  // Cards acted on under a filter stay in view until the filter changes, so a
+  // card never vanishes from under the user's focus (and its Undo stays reachable).
+  const [pin, setPin] = useState<{ filter: ReviewFilter; ids: string[] }>({ filter: "all", ids: [] });
+  const pinned = pin.filter === filter ? pin.ids : [];
+  // A card to scroll to and focus once it is rendered (it may need a filter change first).
+  const [focusTarget, setFocusTarget] = useState<string | null>(null);
+  const { toast } = useToast();
+  // The latest tailoring, for a toast Undo pressed after later changes.
+  const latestTailoring = useRef(tailoring);
+  useEffect(() => {
+    latestTailoring.current = tailoring;
+  }, [tailoring]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,6 +124,7 @@ export function ReviewView({ id }: { id: string }) {
   const counts = useMemo(() => {
     const list = tailoring?.suggestions ?? [];
     return {
+      all: list.length,
       accepted: list.filter((s) => s.decision === "accepted").length,
       rejected: list.filter((s) => s.decision === "rejected").length,
       pending: list.filter((s) => s.decision === "pending").length,
@@ -105,8 +138,9 @@ export function ReviewView({ id }: { id: string }) {
   );
   const exportReason = counts.accepted === 0 ? t.exportReasonNone : acceptedBlocked ? t.exportReasonBlocked : null;
 
+  /** Sends one decision to the server. No optimistic update: the card changes only once the server answers. */
   const act = useCallback(
-    async (sid: string, body: SuggestionAction, isUndo: boolean) => {
+    async (sid: string, body: SuggestionAction, isUndo: boolean, { silent = false }: { silent?: boolean } = {}) => {
       setBusyId(sid);
       setCardError(null);
       try {
@@ -116,13 +150,13 @@ export function ReviewView({ id }: { id: string }) {
         );
         setTailoring(res.tailoring);
         setExportProblem(null);
-        setAnnouncement(isUndo ? t.announce.undo : t.announce[body.action]);
-        return true;
+        if (!silent) setAnnouncement(isUndo ? t.announce.undo : t.announce[body.action]);
+        return res.tailoring;
       } catch (e) {
         const message = e instanceof ApiError ? e.message : t.actionFailed;
         setCardError({ id: sid, message });
         setAnnouncement(message);
-        return false;
+        return null;
       } finally {
         setBusyId(null);
       }
@@ -130,14 +164,60 @@ export function ReviewView({ id }: { id: string }) {
     [id],
   );
 
-  /** Scroll to a suggestion's card and move focus to it. */
-  const goToSuggestion = (sid: string) => {
-    setHighlightId(sid);
+  /** Scroll to a suggestion's card and move focus to it, showing every card first if the filter hides it. */
+  const goToSuggestion = useCallback(
+    (sid: string, list: Suggestion[]) => {
+      setHighlightId(sid);
+      const s = list.find((x) => x.id === sid);
+      if (s && !matchesFilter(s, filter) && !pinned.includes(sid)) setFilter("all");
+      setFocusTarget(sid);
+    },
+    [filter, pinned, setFilter],
+  );
+
+  useEffect(() => {
+    if (!focusTarget) return;
+    const el = document.getElementById(`sug-${focusTarget}`);
+    if (!el) return; // not rendered yet: the filter change is still landing
+    setFocusTarget(null);
     requestAnimationFrame(() => {
-      const el = document.getElementById(`sug-${sid}`);
-      el?.scrollIntoView({ block: "center", behavior: "smooth" });
-      el?.focus({ preventScroll: true });
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.focus({ preventScroll: true });
     });
+  });
+
+  const onCardAct = async (s: Suggestion, body: SuggestionAction): Promise<boolean> => {
+    const isUndo = s.decision !== "pending" && body.action === "edit";
+    const decides = body.action === "accept" || body.action === "reject";
+    // The toast announces accept and reject itself; without a Toaster mounted, toast() returns "" and the live region speaks.
+    const next = await act(s.id, body, isUndo, { silent: decides });
+    if (!next) return false;
+    setPin((p) => (p.filter === filter ? { filter, ids: p.ids.includes(s.id) ? p.ids : [...p.ids, s.id] } : { filter, ids: [s.id] }));
+    if (decides) {
+      const after = next.suggestions.find((x) => x.id === s.id);
+      const decided = body.action === "accept" ? "accepted" : "rejected";
+      const shown = toast({
+        title: t.announce[body.action],
+        tone: body.action === "accept" ? "ok" : "info",
+        // Re-deciding is supported: "edit" with the current wording returns the line to review (the inline Undo does the same).
+        action: after
+          ? {
+              label: t.undoAction,
+              onClick: () => {
+                // Read the card as it is now: a later edit or decision must not be overwritten.
+                const now = latestTailoring.current?.suggestions.find((x) => x.id === s.id);
+                if (!now || now.decision !== decided) return;
+                void act(s.id, { action: "edit", text: now.finalText }, true).then((res) => {
+                  if (res) document.getElementById(`accept-btn-${s.id}`)?.focus();
+                  else toast({ title: t.undoFailed, tone: "danger" });
+                });
+              },
+            }
+          : undefined,
+      });
+      if (!shown) setAnnouncement(t.announce[body.action]);
+    }
+    return true;
   };
 
   const onExport = async () => {
@@ -160,7 +240,7 @@ export function ReviewView({ id }: { id: string }) {
             s.decision === "accepted" &&
             (s.check.verdict === "block" || values.some((v) => s.finalText.toLowerCase().includes(v))),
         );
-        if (first) goToSuggestion(first.id);
+        if (first) goToSuggestion(first.id, tailoring.suggestions);
       } else {
         const message = e instanceof ApiError ? e.message : t.actionFailed;
         setExportProblem({ message, issues: [] });
@@ -171,32 +251,80 @@ export function ReviewView({ id }: { id: string }) {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <h1 className="sr-only">{t.pageTitle}</h1>
-        <LoadingBlock label={en.common.loading} lines={6} />
-      </div>
-    );
-  }
+  // j/k move between cards, a/r accept or reject the focused card by pressing its
+  // real button, so a disabled (blocked) Accept stays disabled here too.
+  // The shell's "g then r/k" jumps must not also reject or move: ignore a/r/j/k
+  // for a moment after "g".
+  const lastG = useRef(0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "g" || e.key === "G") lastG.current = performance.now();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+  const afterG = () => performance.now() - lastG.current < 1000;
+  const focusedCard = () => (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('li[id^="sug-"]') ?? null;
+  // The keys act only while focus is inside the suggestion list, so a stray
+  // letter elsewhere on the page does nothing (WCAG 2.1.4).
+  const focusInList = () => Boolean((document.activeElement as HTMLElement | null)?.closest("[data-review-list]"));
+  const moveCard = (delta: number) => {
+    if (afterG() || !focusInList()) return false;
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(CARD_SELECTOR));
+    if (cards.length === 0) return;
+    const current = focusedCard();
+    const at = current ? cards.indexOf(current) : -1;
+    const next = at < 0 ? (delta > 0 ? 0 : cards.length - 1) : Math.min(cards.length - 1, Math.max(0, at + delta));
+    cards[next].focus();
+  };
+  const pressInCard = (prefix: "accept-btn-" | "reject-btn-") => {
+    if (afterG() || !focusInList()) return false;
+    const button = focusedCard()?.querySelector<HTMLButtonElement>(`[id^="${prefix}"]`);
+    if (button && !button.disabled && button.getAttribute("aria-disabled") !== "true") button.click();
+  };
+  useHotkeys(
+    {
+      j: () => moveCard(1),
+      k: () => moveCard(-1),
+      a: () => pressInCard("accept-btn-"),
+      r: () => pressInCard("reject-btn-"),
+    },
+    { enabled: loaded && (tailoring?.suggestions.length ?? 0) > 0 },
+  );
+
+  if (loading) return <ReviewSkeleton />;
 
   if (error?.status === 404) {
     return (
-      <div className="space-y-4">
-        <h1 className="font-heading text-3xl font-semibold">{t.notFoundTitle}</h1>
-        <p className="text-muted">{t.notFoundBody}</p>
-        <Link href="/app" className={buttonClass("secondary")}>
-          {t.back}
-        </Link>
+      <div className="flex flex-col gap-8">
+        <PageHeader overline={t.overline} title={t.notFoundTitle} description={t.notFoundBody} />
+        <div className="flex flex-wrap gap-3">
+          <Link href="/app/tailor" className={buttonClass("primary")}>
+            {t.notFoundAction}
+          </Link>
+          <Link href="/app" className={buttonClass("secondary")}>
+            {t.back}
+          </Link>
+        </div>
       </div>
     );
   }
 
   if (error || !tailoring) {
     return (
-      <div className="space-y-4">
-        <h1 className="sr-only">{t.pageTitle}</h1>
-        <ErrorBlock message={error?.message ?? en.common.loadError} retryLabel={en.common.retry} onRetry={() => setNonce((n) => n + 1)} />
+      <div className="flex flex-col gap-8">
+        <PageHeader overline={t.overline} title={t.pageTitle} />
+        <ErrorState
+          title={t.errorTitle}
+          description={error?.message ?? en.common.loadError}
+          retryLabel={en.common.retry}
+          onRetry={() => setNonce((n) => n + 1)}
+          action={
+            <Link href="/app" className={buttonClass("ghost")}>
+              {t.back}
+            </Link>
+          }
+        />
       </div>
     );
   }
@@ -217,43 +345,68 @@ export function ReviewView({ id }: { id: string }) {
     [t.counts.blocked, counts.blocked],
   ];
 
-  return (
-    <div className="space-y-8">
-      <div className="space-y-4">
-        <Link href="/app" className="inline-block min-h-8 py-1 text-brand underline underline-offset-4">
-          {t.back}
-        </Link>
-        <h1 tabIndex={-1} className="font-heading text-3xl font-semibold sm:text-4xl">
-          {tailoring.title}
-          <span className="block text-xl font-normal text-muted sm:text-2xl">{tailoring.company}</span>
-        </h1>
-        <dl className="flex flex-wrap gap-3">
-          {stats.map(([label, n]) => (
-            <div key={label} className="min-w-28 rounded-lg border border-line bg-surface px-4 py-2">
-              <dt className="text-sm text-muted">{label}</dt>
-              <dd className="font-heading text-2xl font-semibold">{n}</dd>
-            </div>
-          ))}
-        </dl>
-        {coverage ? <KeywordCoverage coverage={coverage} /> : null}
-      </div>
+  const total = tailoring.suggestions.length;
+  const visible = tailoring.suggestions
+    .map((s, index) => ({ s, index }))
+    .filter(({ s }) => matchesFilter(s, filter) || pinned.includes(s.id));
+  const filterOptions = (["all", "pending", "blocked", "accepted"] as const).map((value) => ({
+    value,
+    label: (
+      <span className="inline-flex items-baseline gap-2">
+        {t.filter[value]}
+        <span className="tabular text-xs text-muted">{counts[value]}</span>
+      </span>
+    ),
+  }));
 
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button id="export-pdf" onClick={onExport} disabled={Boolean(exportReason)} loading={exporting} aria-describedby={exportReason ? "export-reason" : "export-note"}>
-            {exporting ? <Spinner /> : null}
-            {exporting ? t.exporting : t.export}
-          </Button>
-          {exportReason ? (
-            <p id="export-reason" className="text-sm font-medium text-warn">
-              {exportReason}
-            </p>
-          ) : null}
+  return (
+    <div className={`flex flex-col gap-8 pb-32 md:pb-0 ${clearOfBar}`}>
+      <PageHeader
+        breadcrumbs={
+          <Breadcrumbs
+            items={[
+              { label: t.crumbHome, href: "/app" },
+              { label: t.crumbTailor, href: "/app/tailor" },
+              { label: tailoring.title },
+            ]}
+          />
+        }
+        overline={t.overline}
+        title={
+          <span className="line-clamp-2 wrap-anywhere" title={tailoring.title}>
+            {tailoring.title}
+          </span>
+        }
+        description={<span className="wrap-anywhere">{tailoring.company}</span>}
+      />
+
+      <Card className="flex flex-col gap-6">
+        {/* Two by two on phones, one row from sm: StatGroup's auto-fit would stack all four at 360px. */}
+        <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+          {stats.map(([label, n]) => (
+            <Stat key={label} label={label} value={n} />
+          ))}
         </div>
-        <p id="export-note" className="text-sm text-muted">
+        <p id="export-note" className="border-t border-line pt-4 text-sm text-pretty text-muted">
           {t.exportNote}
         </p>
       </Card>
+
+      {capNotices.length > 0 ? (
+        <Notice tone="info" role="status">
+          {capNotices.map((n) => (
+            <p key={n}>{n}</p>
+          ))}
+        </Notice>
+      ) : null}
+
+      <ReviewActionBar
+        reviewed={counts.accepted + counts.rejected}
+        total={total}
+        exportReason={exportReason}
+        exporting={exporting}
+        onExport={onExport}
+      />
 
       {exportProblem ? (
         <Notice tone="danger" role="alert" title={t.exportBlockedTitle}>
@@ -263,21 +416,24 @@ export function ReviewView({ id }: { id: string }) {
               <p className="mt-1">{t.exportBlockedBody}</p>
               {groupIssues(exportProblem.issues, tailoring.suggestions).map((group) =>
                 group.sid ? (
-                  <div key={group.sid} className="mt-3 space-y-1" data-testid="export-blocked-line">
-                    <p className="font-medium">
+                  <div key={group.sid} className="mt-3 flex flex-col gap-1" data-testid="export-blocked-line">
+                    <p className="font-medium wrap-anywhere">
                       {t.exportBlockedLine(lineNumber(tailoring.suggestions, group.sid))}
                       {group.line ? <span className="font-normal">{`: ${group.line}`}</span> : null}
                     </p>
                     <p>
                       {t.exportBlockedWords} <strong>{group.issues.map((i) => i.value).join(", ")}</strong>
                     </p>
-                    <button
-                      type="button"
-                      className="min-h-8 py-1 text-brand underline underline-offset-4"
-                      onClick={() => goToSuggestion(group.sid as string)}
-                    >
-                      {t.exportBlockedGo}
-                    </button>
+                    <div>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="-ms-1"
+                        onClick={() => goToSuggestion(group.sid as string, tailoring.suggestions)}
+                      >
+                        {t.exportBlockedGo}
+                      </Button>
+                    </div>
                   </div>
                 ) : (
                   <div key="general" className="mt-3">
@@ -295,47 +451,81 @@ export function ReviewView({ id }: { id: string }) {
         </Notice>
       ) : null}
 
-      {capNotices.length > 0 ? (
-        <Notice tone="info" role="status">
-          {capNotices.map((n) => (
-            <p key={n}>{n}</p>
-          ))}
-        </Notice>
-      ) : null}
+      <section aria-labelledby="suggestions-title" className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
+          <h2 id="suggestions-title" className="font-serif text-2xl font-semibold text-balance text-ink">
+            {t.listTitle}
+            <span className="tabular ms-3 font-sans text-base font-normal text-muted">{t.reviewCount(total)}</span>
+          </h2>
+          {total > 0 ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <SegmentedControl
+                legend={t.filterLegend}
+                hideLegend
+                name="review-filter"
+                options={filterOptions}
+                value={filter}
+                onChange={(v) => setFilter(v as ReviewFilter)}
+              />
+              <ShortcutsHint />
+            </div>
+          ) : null}
+        </div>
 
-      <section aria-labelledby="suggestions-title" className="space-y-4">
-        <h2 id="suggestions-title" className="font-heading text-2xl font-semibold">
-          {t.listTitle}
-          <span className="ms-3 text-base font-normal text-muted">{t.reviewCount(tailoring.suggestions.length)}</span>
-        </h2>
-        {tailoring.suggestions.length === 0 ? (
-          <Card className="space-y-1">
-            <p className="font-heading text-xl font-semibold">{t.emptyTitle}</p>
-            <p className="text-muted">{t.emptyBody}</p>
-          </Card>
+        {total === 0 ? (
+          <EmptyState
+            headingLevel={3}
+            icon={<SparkleIcon className="size-6" />}
+            title={t.emptyTitle}
+            description={t.emptyBody}
+            action={
+              <Link href="/app/tailor" className={buttonClass("primary")}>
+                {t.emptyAction}
+              </Link>
+            }
+          />
+        ) : visible.length === 0 ? (
+          <EmptyState
+            headingLevel={3}
+            title={t.filterEmptyTitle}
+            description={t.filterEmptyBody}
+            action={
+              <Button variant="secondary" onClick={() => setFilter("all")}>
+                {t.filterShowAll}
+              </Button>
+            }
+          />
         ) : (
-          <ul className="space-y-4">
-            {tailoring.suggestions.map((s, i) => (
+          <ul data-review-list="" className="flex flex-col gap-4">
+            {visible.map(({ s, index }) => (
               <SuggestionCard
                 key={s.id}
                 suggestion={s}
-                index={i}
-                total={tailoring.suggestions.length}
+                index={index}
+                total={total}
                 busy={busyId === s.id}
                 error={cardError?.id === s.id ? cardError.message : null}
                 highlight={highlightId === s.id}
-                onAct={(body) => act(s.id, body, s.decision !== "pending" && body.action === "edit")}
+                onAct={(body) => onCardAct(s, body)}
               />
             ))}
           </ul>
         )}
       </section>
 
-      <details className="rounded-xl border border-line bg-surface p-4">
-        <summary className="min-h-8 cursor-pointer font-semibold">{t.jdToggle}</summary>
-        <h2 className="mt-3 font-heading text-xl font-semibold">{t.jdTitle}</h2>
-        <p className="mt-2 max-w-[75ch] whitespace-pre-wrap text-muted">{tailoring.jdText}</p>
+      <details className="group rounded-lg border border-line bg-surface">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 font-semibold text-ink sm:px-6 [&::-webkit-details-marker]:hidden">
+          <ChevronDownIcon aria-hidden="true" className="size-5 shrink-0 text-muted transition-transform duration-(--dur-2) ease-(--ease-out) group-open:rotate-180" />
+          {t.jdToggle}
+        </summary>
+        <div className="border-t border-line px-4 pt-4 pb-6 sm:px-6">
+          <h2 className="font-serif text-xl font-semibold text-ink">{t.jdTitle}</h2>
+          <p className="mt-3 max-w-prose whitespace-pre-wrap text-pretty text-muted wrap-anywhere">{tailoring.jdText}</p>
+        </div>
       </details>
+
+      {/* Last on the page: coverage arrives after the first paint, so it never pushes anything down. */}
+      {coverage ? <KeywordCoverage coverage={coverage} /> : null}
 
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
