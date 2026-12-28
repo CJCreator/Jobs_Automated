@@ -154,7 +154,7 @@ Grain: none in the app. The landing hero mesh carries a 2% SVG noise data-URI, w
 | Token | Value | Layer |
 |---|---|---|
 | `z-base` | 0 | content |
-| `z-raised` | 10 | sticky elements inside content (review action bar) |
+| `z-raised` | 10 | elements docked inside content (the review action bar below md, fixed above the tab bar) |
 | `z-header` | 30 | top bar, bottom tab bar |
 | `z-popover` | 40 | menus, tooltips |
 | `z-overlay` | 50 | scrim |
@@ -263,6 +263,11 @@ Minimum target size is 44×44px for primary controls on touch, through `min-h-11
 
 - **Two `<nav aria-label="Main">` elements.** The header's `backdrop-filter` makes it the containing block for fixed children, so the tab bar cannot live inside it. `display:none` keeps exactly one nav in the accessibility tree at each width.
 - **Resume save bar in normal flow.** A sticky bar hid tall auto-growing textareas when they had focus. The progress meter at the top is the goal-gradient anchor.
+- **Review action bar in normal flow at md and above.** As a sticky bar it covered card buttons at some scroll positions (axe target-size). Below md it stays docked above the tab bar, and the toasts rise above it through `--toast-offset`.
+- **Decided suggestion cards keep their full layout.** Only the action row swaps to the status badge and Undo. A collapse moved the cards below it more than 500ms after the click, which is a layout shift of 0.09.
+- **Native checkboxes and radios are 24px** (`size-6`), the suite's minimum target.
+- **Account menu name** is "Account menu, {initials}", so the visible initials are part of the accessible name (axe label-content-name-mismatch).
+- **Toasts and focus.** A toast can briefly overlap a focused control near the bottom of the screen. It is non-modal, leaves on its own after 5s and pauses while hovered or focused. The e2e focus walk waits for toasts to expire before checking for obscured focus. This is a recorded trade-off.
 - **No global "Confirm all" on resume.** The per-section confirm-all buttons keep their skip logic and announcements.
 - **Built but not yet used by any screen:** `Tabs`, `Sheet`, `Breadcrumbs` (used on review only), `Kbd` (shortcut hints). They are kept for the tracker (ADR 0007).
 - **Privacy screen has no `PageHeader`.** The locked `PrivacyNotice` renders the page's h1.
