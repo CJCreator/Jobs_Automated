@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { formatDate } from "@/lib/client/format";
 import { clearLlmKey, getLlmKey, maskKey, setLlmKey, useLlmKey } from "@/lib/client/llm-key";
@@ -77,11 +77,24 @@ export function KeyView() {
     reset();
   };
 
+  // One token per check. Forget, Replace and Cancel bump it, so a reply that
+  // arrives after them is ignored: it can neither post a status nor mark a
+  // cleared key as checked.
+  const checkToken = useRef(0);
+  const dropRunningCheck = () => {
+    checkToken.current += 1;
+    setChecking(null);
+  };
+
+  /** Resolves to the reply, or null when the key does not work or the reply is stale. */
   const runCheck = async (where: Status["where"], p: ProviderId, key: string) => {
+    const token = ++checkToken.current;
+    const current = () => token === checkToken.current;
     setChecking(where);
     setStatus({ where, tone: "info", text: t.checking });
     try {
       const res = await api<VerifyResponse>("/api/keys/verify", { method: "POST", llmOverride: { provider: p, key } });
+      if (!current()) return null;
       if (res.ok) {
         setStatus({ where, tone: "ok", text: t.working(res.models.length) });
         return res;
@@ -89,10 +102,11 @@ export function KeyView() {
       // The help speaks of the key field, which only the form has.
       setStatus({ where, tone: "danger", text: t.notWorking(res.message), help: where === "form" ? t.wrongKeyHelp : undefined });
     } catch (e) {
+      if (!current()) return null;
       // The request itself failed (network, rate limit): its message says what to do.
       setStatus({ where, tone: "danger", text: t.notWorking(e instanceof ApiError ? e.message : en.common.loadError) });
     } finally {
-      setChecking(null);
+      if (current()) setChecking(null);
     }
     return null;
   };
@@ -132,12 +146,14 @@ export function KeyView() {
   };
 
   const onReplace = () => {
+    dropRunningCheck();
     clearForm();
     setReplacing(true);
     setFocusTarget("llm-key");
   };
 
   const onCancelReplace = () => {
+    dropRunningCheck();
     clearForm();
     setReplacing(false);
     setFocusTarget("replace-key");
@@ -145,10 +161,12 @@ export function KeyView() {
 
   // Immediate and final: an undo would mean holding on to a key the user asked us to forget.
   const onForget = () => {
+    dropRunningCheck();
     clearLlmKey();
     clearForm();
     setReplacing(false);
-    setStatus({ where: "form", tone: "info", text: t.removedNote });
+    // One announcement: the toast. The form coming back shows the key is gone.
+    setStatus(null);
     toast({ tone: "ok", title: t.forgottenTitle, description: t.forgottenBody });
     setFocusTarget("key-form-title");
   };
@@ -199,10 +217,11 @@ export function KeyView() {
                 {t.replaceKey}
               </Button>
             )}
-            <Button variant="ghost" onClick={onCheckSaved} loading={checking === "saved"}>
+            {/* Busy while any check runs, so a check never races Forget or another check. */}
+            <Button variant="ghost" onClick={onCheckSaved} loading={!!checking}>
               {t.checkAgain}
             </Button>
-            <Button variant="ghost" onClick={onForget} loading={checking === "saved"}>
+            <Button variant="ghost" onClick={onForget} loading={!!checking}>
               {t.forgetKey}
             </Button>
           </div>
@@ -293,11 +312,11 @@ export function KeyView() {
 
           <div className="flex flex-wrap gap-3">
             {/* One primary per card: once the key is verified, saving it takes over. */}
-            <Button id="check-key" variant={canSave ? "secondary" : "primary"} onClick={onCheck} loading={checking === "form"}>
+            <Button id="check-key" variant={canSave ? "secondary" : "primary"} onClick={onCheck} loading={!!checking}>
               {t.check}
             </Button>
             {llm ? (
-              <Button variant="ghost" onClick={onCancelReplace}>
+              <Button variant="ghost" onClick={onCancelReplace} loading={!!checking}>
                 {t.cancelReplace}
               </Button>
             ) : null}

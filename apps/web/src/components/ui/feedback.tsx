@@ -11,9 +11,9 @@ import {
   useReducer,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { cn } from "./cn";
 import { Button, buttonClass } from "./primitives";
 import { toastReducer, type ToastItem, type ToastTone } from "./ui-logic.mjs";
@@ -177,6 +177,17 @@ export function Toaster({ children }: { children: ReactNode }) {
     return item.id;
   }, []);
 
+  // An action (Undo) belongs to the screen that offered it: leaving the page closes
+  // those toasts, so an Undo can never act on a page the user has left.
+  const pathname = usePathname();
+  const toastsRef = useRef(toasts);
+  useEffect(() => {
+    toastsRef.current = toasts;
+  }, [toasts]);
+  useEffect(() => {
+    for (const t of toastsRef.current) if (t.action && !t.leaving) dismiss(t.id);
+  }, [pathname, dismiss]);
+
   // Toasts pushed out by the cap are marked leaving by the reducer; remove them after the exit.
   useEffect(() => {
     for (const t of toasts) if (t.leaving && !timers.current.has(t.id)) dismiss(t.id);
@@ -198,8 +209,9 @@ export function Toaster({ children }: { children: ReactNode }) {
       <div role="alert" aria-live="assertive" aria-atomic="true" className="sr-only">{text(announce.assertive)}</div>
       <section
         aria-label="Notifications"
-        style={{ "--toast-bottom": "calc(var(--tabbar-h) + 16px)" } as CSSProperties}
-        className="pointer-events-none fixed inset-x-0 bottom-[var(--toast-bottom)] z-toast flex flex-col items-center gap-2 px-4 md:inset-x-auto md:end-6 md:bottom-6 md:items-end md:px-0"
+        // --toast-offset (globals.css) clears the tab bar; a screen with its own docked
+        // bar (the review action bar) raises it while that bar is shown.
+        className="pointer-events-none fixed inset-x-0 bottom-(--toast-offset) z-toast flex flex-col items-center gap-2 px-4 md:inset-x-auto md:end-6 md:bottom-6 md:items-end md:px-0"
       >
         {toasts.map((t) => <ToastCard key={t.id} toast={t} onDismiss={dismiss} />)}
       </section>

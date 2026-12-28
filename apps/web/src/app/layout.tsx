@@ -23,11 +23,25 @@ const serif = localFont({
   fallback: ["Georgia", "serif"],
 });
 
-export const metadata: Metadata = {
-  title: { default: "Rolewright", template: "%s | Rolewright" },
-  description: "Tailor your resume to each job. Every change is checked against facts you confirmed.",
-  appleWebApp: { title: "Rolewright" },
-};
+// The public origin of this deployment, so share images and icons get absolute URLs.
+// A malformed AUTH_URL falls back rather than crashing every page.
+function metadataBase(): URL {
+  try {
+    return new URL(new URL(process.env.AUTH_URL || "http://localhost:3100").origin);
+  } catch {
+    return new URL("http://localhost:3100");
+  }
+}
+
+// Read per request (every page is dynamic), so the host's AUTH_URL decides, not the build's.
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: metadataBase(),
+    title: { default: "Rolewright", template: "%s | Rolewright" },
+    description: "Tailor your resume to each job. Every change is checked against facts you confirmed.",
+    appleWebApp: { title: "Rolewright" },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

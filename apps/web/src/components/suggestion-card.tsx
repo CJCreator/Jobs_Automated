@@ -6,7 +6,8 @@ import type { CheckIssue, Suggestion, SuggestionAction } from "@/lib/client/type
 import { DiffText } from "@/components/diff-text";
 import { cn } from "@/components/ui/cn";
 import { ChevronDownIcon, PencilIcon, UndoIcon } from "@/components/ui/icons";
-import { Badge, Button, Card, Notice, Spinner, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, Card, Notice, Textarea } from "@/components/ui/primitives";
+import { useShortcutsEnabled } from "@/components/ui/shortcuts-setting";
 import { haptic } from "@/components/ui/use-hotkeys";
 import { en } from "@/i18n/en";
 
@@ -53,6 +54,8 @@ export function SuggestionCard({
   /** Resolves true when the server accepted the action. */
   onAct: (action: ActInput) => Promise<boolean>;
 }) {
+  // Advertised only while the account menu's shortcuts switch is on.
+  const shortcutsOn = useShortcutsEnabled();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(s.finalText);
   const [sideBySide, setSideBySide] = useState(false);
@@ -136,9 +139,10 @@ export function SuggestionCard({
               size="sm"
               className="self-start @md:self-auto"
               disabled={busy}
+              loading={busy}
               onClick={() => run({ action: "edit", text: s.finalText }, "accept-btn", "edit-btn")}
             >
-              {busy ? <Spinner /> : <UndoIcon />}
+              <UndoIcon />
               {t.undo}
               <span className="sr-only">{`: ${context}`}</span>
             </Button>
@@ -248,13 +252,13 @@ export function SuggestionCard({
                           id={`confirm-yes-${ii}-${s.id}`}
                           size="sm"
                           disabled={busy}
+                          loading={busy}
                           onClick={async () => {
                             if (await run({ action: "attest", value: issue.value }, "accept-btn", "issue-action", "edit-btn")) {
                               setConfirming(null);
                             }
                           }}
                         >
-                          {busy ? <Spinner /> : null}
                           {t.confirmAttestYes}
                         </Button>
                         <Button
@@ -316,8 +320,7 @@ export function SuggestionCard({
             </label>
             <Textarea id={`edit-${s.id}`} rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={saveEdit} disabled={busy || !draft.trim()}>
-                {busy ? <Spinner /> : null}
+              <Button size="sm" onClick={saveEdit} disabled={busy || !draft.trim()} loading={busy}>
                 {t.editSave}
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setEditing(false)} disabled={busy}>
@@ -341,7 +344,7 @@ export function SuggestionCard({
               id={`accept-btn-${s.id}`}
               disabled={busy || blocked}
               aria-describedby={blocked ? `blocked-${s.id}` : undefined}
-              aria-keyshortcuts="A"
+              aria-keyshortcuts={shortcutsOn ? "A" : undefined}
               onClick={() => run({ action: "accept" }, "undo")}
             >
               {t.accept}
@@ -351,7 +354,7 @@ export function SuggestionCard({
               id={`reject-btn-${s.id}`}
               variant="secondary"
               disabled={busy}
-              aria-keyshortcuts="R"
+              aria-keyshortcuts={shortcutsOn ? "R" : undefined}
               onClick={() => run({ action: "reject" }, "undo")}
             >
               {t.reject}

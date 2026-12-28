@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ApiError, api } from "@/lib/client/api";
 import { Dialog } from "@/components/ui/overlay";
-import { Button, buttonClass, Card, Notice, Spinner } from "@/components/ui/primitives";
+import { Button, buttonClass, Card, Notice } from "@/components/ui/primitives";
 import { en } from "@/i18n/en";
 
 const t = en.erasure;
@@ -80,7 +80,6 @@ function Control({
               {t.confirmNo}
             </button>
             <Button variant="danger" onClick={run} loading={busy}>
-              {busy ? <Spinner /> : null}
               {busy ? t.deleting : confirm}
             </Button>
           </>
@@ -119,7 +118,9 @@ export function DeleteResumeText() {
           path="/api/resumes"
           onDone={setTextDone}
         />
-        <div role="status" aria-live="polite" className="empty:hidden">
+        {/* Kept rendered while empty (display:none regions are often not announced); the
+            negative margin cancels the stack gap so the empty region takes no space. */}
+        <div role="status" aria-live="polite" className="empty:-mt-4">
           {textDone ? <Notice tone="ok">{t.resumeDone(textDone.deleted)}</Notice> : null}
         </div>
       </section>
@@ -136,7 +137,7 @@ export function DeleteResumeText() {
           path="/api/resumes?facts=upload"
           onDone={setFactsDone}
         />
-        <div role="status" aria-live="polite" className="empty:hidden">
+        <div role="status" aria-live="polite" className="empty:-mt-4">
           {factsDone ? (
             <Notice tone="ok">
               {t.factsDone(factsDone.deleted, factsDone.factsRemoved)}{" "}

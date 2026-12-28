@@ -8,21 +8,11 @@ import { en } from "@/i18n/en";
 
 const t = en.landing;
 
-// The public address of this deployment, so link previews get an absolute image URL.
-function publicOrigin(): URL | undefined {
-  try {
-    return process.env.AUTH_URL ? new URL(new URL(process.env.AUTH_URL).origin) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export function generateMetadata(): Metadata {
   // A page's openGraph replaces the inherited one, so the image from
   // app/opengraph-image.tsx is named here again.
   const images = [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${en.product}: ${t.headline}` }];
   return {
-    metadataBase: publicOrigin(),
     openGraph: { type: "website", siteName: en.product, locale: "en_IN", title: t.headline, description: t.lead, images },
     twitter: { card: "summary_large_image", title: t.headline, description: t.lead, images },
   };

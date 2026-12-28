@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { clearLlmKey } from "@/lib/client/llm-key";
 import { Dialog } from "@/components/ui/overlay";
-import { Button, Card, Field, Input, Notice, Spinner } from "@/components/ui/primitives";
+import { Button, Card, Field, Input, Notice } from "@/components/ui/primitives";
 import { en } from "@/i18n/en";
 
 const t = en.app.privacy;
@@ -67,7 +67,6 @@ export function DeleteAccount({ signOutAction }: { signOutAction: () => Promise<
               {e.accountCancel}
             </Button>
             <Button variant="danger" onClick={onDelete} disabled={typed !== t.deleteWord} loading={busy}>
-              {busy ? <Spinner /> : null}
               {busy ? t.deleting : t.deleteButton}
             </Button>
           </>
