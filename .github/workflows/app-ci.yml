@@ -9,6 +9,10 @@ name: App CI
 # and once in the deployed shape, where rolewright_owner migrates and the app
 # login owns nothing and runs no DDL. Nothing is allowed to skip on Postgres
 # (ADR 0009: row-level security and row locks are proven on real Postgres).
+#
+# The two Postgres passes run as their own jobs, in parallel with the app job,
+# instead of one after another in it. Each has its own Postgres service, since
+# a service is per job.
 on:
   pull_request:
     paths:
@@ -33,13 +37,55 @@ concurrency:
 
 jobs:
   app:
-    name: app typecheck, tests and build
+    name: app typecheck, tests and build (${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         node: ['22.18', '24']
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      # The fact gate and the PDF renderer live in the engine, which the app
+      # loads from the repository. It has no lockfile, so the install is
+      # `npm install` without scripts (as test.yml does), then the Chromium that
+      # its pinned Playwright version wants, installed with the system libraries.
+      - name: Install engine dependencies
+        run: npm install --ignore-scripts
+        working-directory: packages/engine
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: packages/engine
+
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Tests on the embedded database
+        run: npm test
+      - run: npm run test:flow
+      - run: npm run build
+
+  app-postgres:
+    name: app tests on Postgres 16 (${{ matrix.role }}, node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.18', '24']
+        # login: the app login, as an ordinary role. owner: the deployed shape,
+        # where rolewright_owner migrates and rolewright_login owns nothing.
+        role: [login, owner]
     defaults:
       run:
         working-directory: apps/web
@@ -87,10 +133,6 @@ jobs:
           GRANT rolewright_app, rolewright_system TO rolewright_login;
           SQL
 
-      # The fact gate and the PDF renderer live in the engine, which the app
-      # loads from the repository. It has no lockfile, so the install is
-      # `npm install` without scripts (as test.yml does), then the Chromium that
-      # its pinned Playwright version wants, installed with the system libraries.
       - name: Install engine dependencies
         run: npm install --ignore-scripts
         working-directory: packages/engine
@@ -99,21 +141,18 @@ jobs:
         working-directory: packages/engine
 
       - run: npm ci
-      - run: npm run typecheck
-      - name: Tests on the embedded database
-        run: npm test
       - name: Tests on Postgres 16, as the non-superuser login, nothing skipped
+        if: matrix.role == 'login'
         run: npm test
         env:
           ROLEWRIGHT_TEST_DATABASE_URL: postgres://rolewright_login:ci-login-password@localhost:5432/postgres
           ROLEWRIGHT_TEST_ADMIN_URL: postgres://postgres:ci-admin-password@localhost:5432/postgres
           ROLEWRIGHT_REQUIRE_PG: '1'
       - name: Tests on Postgres 16, as a non-owner login, nothing skipped
+        if: matrix.role == 'owner'
         run: npm test
         env:
           ROLEWRIGHT_TEST_OWNER_URL: postgres://rolewright_owner:ci-owner-password@localhost:5432/postgres
           ROLEWRIGHT_TEST_DATABASE_URL: postgres://rolewright_login:ci-login-password@localhost:5432/postgres
           ROLEWRIGHT_TEST_ADMIN_URL: postgres://postgres:ci-admin-password@localhost:5432/postgres
           ROLEWRIGHT_REQUIRE_PG: '1'
-      - run: npm run test:flow
-      - run: npm run build
