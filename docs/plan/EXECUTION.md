@@ -320,3 +320,21 @@ Review: the orchestrator checked each diff for behaviour drift. Behaviour drift 
 | RD-W1-D tailor and review | `worktree-agent-a4363767…` | approve | `4233a15` |
 | RD-W1-A shell and home | `worktree-agent-a7a3600b…` | approve | `886f57b` |
 | RD-W1-C resume and facts | `worktree-agent-abe7e52a…` | approve; the save bar is moved into the page flow in W2-A | `8017917` |
+| RD-W2-A integration fixes, plus the independent review's six findings | `worktree-agent-adb9c96e…` | The worker hit a usage limit after committing items 1–9 and most of the review fixes. The orchestrator committed its work in progress and finished the last item (hotkeys stay off while a dialog is open). No independent review; the full suites below are the check. | `6454684` |
+| RD-W2-B e2e suite updated to the new UI, with layout-shift and obscured-focus checks | `worktree-agent-ad94cafa…` (continued from the cut-off `aaed7357…`) | approve. 3 assertions replaced with equivalents, 15 added, none removed. **Beyond locators:** steps 5 and 6 are non-fatal (a failure still fails the run, but the security steps after them still run); visually hidden radios are measured by their label; the Next dev overlay is hidden; the focus walk waits for toasts to leave (a recorded trade-off). | `5262ab9` |
+| RD-W2-F fixes for the e2e findings: account-menu name, 24px controls, review bar in flow, no collapse on decide, provider hydration | `worktree-agent-a2ae5463…` | No independent review; the full suites below are the check | `5593858` |
+
+**Redesign test wave (2026-12-28, head `cab0cd8`, baselines `a0407b5`):**
+
+| Suite | Result |
+|---|---|
+| typecheck | clean |
+| `npm test` | 876 pass, 0 fail, 7 skipped |
+| `build` | ok |
+| `test:flow` | 18 of 18 |
+| `test:prod` | 17 of 17 |
+| `test:e2e` | first run: step a hit the pre-existing dev-server flake ("Execution context was destroyed"; the retry code predates the redesign, `0b919c3`). Rerun: 24 of 24. |
+| `test:quality` | cls 26/26, reflow 26/26, focus 52/52, visual 39/39 after a reviewed baseline refresh |
+| engine lint | 1,953 files ok |
+| engine `test-all --quick` | 19,734 pass, 0 fail, 22 warnings |
+| CI | not run: `app-ci.yml` runs on pull requests only, and no pull request has been opened |
