@@ -292,6 +292,9 @@ function noteShift(label, shift) {
 
 /** Tab through the screen looking for focus under a sticky or fixed layer, then start the shift count over. */
 async function checkFocusCover(page, label) {
+  // Toasts are fixed, but leave by themselves after 5 s, so the walk starts once they have gone (axe, target sizes
+  // and the screenshot have already seen them). Bounded: a toast that stays is walked against, and reported.
+  await page.waitForFunction(() => !document.querySelector('section[aria-label="Notifications"]')?.childElementCount, null, { timeout: 10_000 }).catch(() => {});
   const { stops, hidden, partly } = await walkFocusCover(page);
   assert.ok(stops > 0, `${label}: Tab reached nothing`);
   focusStops += stops;
