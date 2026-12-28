@@ -17,6 +17,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface Props {
   facts: Facts;
+  /** Changes when the facts are replaced from the server; pending Undo offers then lapse. */
+  generation: number;
   onChange: (next: Facts) => void;
   announce: (message: string) => void;
 }
@@ -35,8 +37,8 @@ function reinsert<T extends { id: string }>(list: T[], item: T, index: number): 
 // Textareas grow with their text (long facts wrap in full, never clipped).
 const growing = "field-sizing-content";
 
-export function FactEditor({ facts, onChange, announce }: Props) {
-  const { toast } = useToast();
+export function FactEditor({ facts, generation, onChange, announce }: Props) {
+  const { toast, dismiss } = useToast();
   const focusId = useRef<string | null>(null);
   useEffect(() => {
     if (focusId.current) {
@@ -52,25 +54,47 @@ export function FactEditor({ facts, onChange, announce }: Props) {
     latest.current = facts;
   }, [facts]);
 
+  // Removal toasts still on screen. When the facts are replaced (an upload or a
+  // reload) their Undo would re-insert into facts they never belonged to: close them.
+  const undoToasts = useRef(new Set<string>());
+  const currentGeneration = useRef(generation);
+  useEffect(() => {
+    if (currentGeneration.current === generation) return;
+    currentGeneration.current = generation;
+    for (const id of undoToasts.current) dismiss(id);
+    undoToasts.current.clear();
+  }, [generation, dismiss]);
+
   const [emailTouched, setEmailTouched] = useState(false);
   const emailInvalid = emailTouched && facts.contact.email.trim() !== "" && !EMAIL.test(facts.contact.email.trim());
 
   const set = (patch: Partial<Facts>) => onChange({ ...facts, ...patch });
 
-  /** Offer to put a removed item back. Removal is local until Save, so Undo is safe. */
-  const offerUndo = (what: string, restore: (current: Facts) => Facts, focus: string) => {
-    toast({
+  /**
+   * Offer to put a removed item back. Removal is local until Save, so Undo is safe.
+   * `restore` returns null when what the item belonged to (its job) is gone.
+   */
+  const offerUndo = (what: string, restore: (current: Facts) => Facts | null, focus: string) => {
+    const offeredIn = generation;
+    const id = toast({
       title: t.removedToast,
       description: what ? `${snippet(what)} ${t.removedNote}` : t.removedNote,
       action: {
         label: en.common.undo,
         onClick: () => {
+          undoToasts.current.delete(id);
+          const next = offeredIn === currentGeneration.current ? restore(latest.current) : null;
+          if (!next) {
+            announce(t.notRestored);
+            return;
+          }
           focusId.current = focus;
-          onChange(restore(latest.current));
+          onChange(next);
           announce(t.restored);
         },
       },
     });
+    if (id) undoToasts.current.add(id);
   };
 
   /* ----- contact ----- */
@@ -111,10 +135,13 @@ export function FactEditor({ facts, onChange, announce }: Props) {
     setJob(job.id, { bullets: job.bullets.filter((x) => x.id !== b.id) });
     offerUndo(
       b.text,
-      (cur) => ({
-        ...cur,
-        experience: cur.experience.map((j) => (j.id === job.id ? { ...j, bullets: reinsert(j.bullets, b, index) } : j)),
-      }),
+      (cur) =>
+        cur.experience.some((j) => j.id === job.id)
+          ? {
+              ...cur,
+              experience: cur.experience.map((j) => (j.id === job.id ? { ...j, bullets: reinsert(j.bullets, b, index) } : j)),
+            }
+          : null,
       `bullet-${b.id}`,
     );
   };

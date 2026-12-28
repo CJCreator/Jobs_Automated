@@ -7,6 +7,7 @@ import { DiffText } from "@/components/diff-text";
 import { cn } from "@/components/ui/cn";
 import { ChevronDownIcon, PencilIcon, UndoIcon } from "@/components/ui/icons";
 import { Badge, Button, Card, Notice, Textarea } from "@/components/ui/primitives";
+import { useShortcutsEnabled } from "@/components/ui/shortcuts-setting";
 import { haptic } from "@/components/ui/use-hotkeys";
 import { en } from "@/i18n/en";
 
@@ -53,6 +54,8 @@ export function SuggestionCard({
   /** Resolves true when the server accepted the action. */
   onAct: (action: ActInput) => Promise<boolean>;
 }) {
+  // Advertised only while the account menu's shortcuts switch is on.
+  const shortcutsOn = useShortcutsEnabled();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(s.finalText);
   const [sideBySide, setSideBySide] = useState(false);
@@ -341,7 +344,7 @@ export function SuggestionCard({
               id={`accept-btn-${s.id}`}
               disabled={busy || blocked}
               aria-describedby={blocked ? `blocked-${s.id}` : undefined}
-              aria-keyshortcuts="A"
+              aria-keyshortcuts={shortcutsOn ? "A" : undefined}
               onClick={() => run({ action: "accept" }, "undo")}
             >
               {t.accept}
@@ -351,7 +354,7 @@ export function SuggestionCard({
               id={`reject-btn-${s.id}`}
               variant="secondary"
               disabled={busy}
-              aria-keyshortcuts="R"
+              aria-keyshortcuts={shortcutsOn ? "R" : undefined}
               onClick={() => run({ action: "reject" }, "undo")}
             >
               {t.reject}

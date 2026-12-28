@@ -79,6 +79,11 @@ export function ReviewView({ id }: { id: string }) {
   // A card to scroll to and focus once it is rendered (it may need a filter change first).
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const { toast } = useToast();
+  // The latest tailoring, for a toast Undo pressed after later changes.
+  const latestTailoring = useRef(tailoring);
+  useEffect(() => {
+    latestTailoring.current = tailoring;
+  }, [tailoring]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -191,6 +196,7 @@ export function ReviewView({ id }: { id: string }) {
     setPin((p) => (p.filter === filter ? { filter, ids: p.ids.includes(s.id) ? p.ids : [...p.ids, s.id] } : { filter, ids: [s.id] }));
     if (decides) {
       const after = next.suggestions.find((x) => x.id === s.id);
+      const decided = body.action === "accept" ? "accepted" : "rejected";
       const shown = toast({
         title: t.announce[body.action],
         tone: body.action === "accept" ? "ok" : "info",
@@ -199,7 +205,10 @@ export function ReviewView({ id }: { id: string }) {
           ? {
               label: t.undoAction,
               onClick: () => {
-                void act(s.id, { action: "edit", text: after.finalText }, true).then((res) => {
+                // Read the card as it is now: a later edit or decision must not be overwritten.
+                const now = latestTailoring.current?.suggestions.find((x) => x.id === s.id);
+                if (!now || now.decision !== decided) return;
+                void act(s.id, { action: "edit", text: now.finalText }, true).then((res) => {
                   if (res) document.getElementById(`accept-btn-${s.id}`)?.focus();
                   else toast({ title: t.undoFailed, tone: "danger" });
                 });

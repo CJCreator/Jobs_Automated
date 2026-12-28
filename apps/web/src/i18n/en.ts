@@ -257,6 +257,7 @@ export const en = {
       removedToast: "Removed from your facts",
       removedNote: "It is gone for good once you save.",
       restored: "Put back. Save to keep it.",
+      notRestored: "Could not put it back: what it belonged to is no longer in your facts.",
       storageTitle: "Before you save",
       errEmail: "Enter an email like name@example.com, or leave it empty.",
       unnamed: "Not filled in yet",

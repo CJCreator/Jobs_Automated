@@ -311,7 +311,12 @@ export function Menu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const focusables = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+  // Skips controls inside a closed <details> (only its summary can take focus).
+  const focusables = () =>
+    Array.from(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter((el) => {
+      const closed = el.closest("details:not([open])");
+      return !closed || (el.parentElement === closed && el.tagName === "SUMMARY");
+    });
   const focusItem = (which: "first" | "last") => {
     const list = focusables();
     // Wait a frame: the panel becomes visible (and focusable) on this render.
@@ -390,11 +395,11 @@ export function Menu({
         ref={panelRef}
         id={panelId}
         onClick={onPanelClick}
-        // Closed: invisible (visibility:hidden once the exit transition ends) and
-        // inert at once, so nothing inside is tabbable or announced.
-        inert={!open}
         className={cn(
           "absolute top-full z-popover mt-2 w-max min-w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface-3 p-1 shadow-3",
+          // Never taller than the space under the header, so the last item (Sign out)
+          // stays reachable by scrolling on a landscape phone or at 400% zoom.
+          "max-h-[calc(100dvh-var(--header-h)-1rem)] overflow-y-auto overscroll-contain",
           align === "end" ? "end-0 origin-top-right rtl:origin-top-left" : "start-0 origin-top-left rtl:origin-top-right",
           // CSS transitions (not keyframes), so a quick re-toggle reverses smoothly.
           "transition-[opacity,scale,visibility] duration-[var(--dur-2)] ease-[var(--ease-out)]",

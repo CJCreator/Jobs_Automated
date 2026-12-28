@@ -13,6 +13,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { cn } from "./cn";
 import { Button, buttonClass } from "./primitives";
 import { toastReducer, type ToastItem, type ToastTone } from "./ui-logic.mjs";
@@ -175,6 +176,17 @@ export function Toaster({ children }: { children: ReactNode }) {
     setAnnounce((a) => (item.tone === "danger" ? { ...a, assertive: item } : { ...a, polite: item }));
     return item.id;
   }, []);
+
+  // An action (Undo) belongs to the screen that offered it: leaving the page closes
+  // those toasts, so an Undo can never act on a page the user has left.
+  const pathname = usePathname();
+  const toastsRef = useRef(toasts);
+  useEffect(() => {
+    toastsRef.current = toasts;
+  }, [toasts]);
+  useEffect(() => {
+    for (const t of toastsRef.current) if (t.action && !t.leaving) dismiss(t.id);
+  }, [pathname, dismiss]);
 
   // Toasts pushed out by the cap are marked leaving by the reducer; remove them after the exit.
   useEffect(() => {

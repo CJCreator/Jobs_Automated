@@ -19,8 +19,8 @@ const h = en.header;
  * the keyboard shortcuts and Sign out.
  *
  * `signOut` is the server-rendered sign-out form. It stays mounted while the
- * menu is closed (the panel is hidden and inert, so nothing in it is tabbable or
- * announced), so its submit always runs, and the wrapper below forgets the AI
+ * menu is closed (the panel is visibility:hidden, so nothing in it is tabbable
+ * or announced), so its submit always runs, and the wrapper below forgets the AI
  * key before the form's action does.
  */
 export function AccountMenu({ email, aiInUse, signOut }: { email: string; aiInUse: string | null; signOut: ReactNode }) {

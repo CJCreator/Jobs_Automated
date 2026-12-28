@@ -38,6 +38,9 @@ export function ResumeView() {
   const [storageAgreed, setStorageAgreed] = useState(false);
 
   const [facts, setFacts] = useState<Facts | null>(null);
+  // Bumped whenever the facts are replaced from the server (load, upload), so the
+  // editor drops Undo offers that belong to the facts that were replaced.
+  const [generation, setGeneration] = useState(0);
   const [saved, setSaved] = useState("");
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,6 +71,7 @@ export function ResumeView() {
     api<FactsResponse>("/api/facts", { signal: controller.signal })
       .then((res) => {
         setFacts(res.facts);
+        setGeneration((g) => g + 1);
         setSaved(JSON.stringify(res.facts));
         setStartedEmpty(confirmationCounts(res.facts).total === 0);
         setLoading(false);
@@ -146,6 +150,7 @@ export function ResumeView() {
         : await trialApi<FactsResponse>("/api/resume", { form });
       reloadTrial();
       setFacts(res.facts);
+      setGeneration((g) => g + 1);
       setSaved(JSON.stringify(res.facts));
       setUploadDone(true);
       setFile(null);
@@ -303,7 +308,9 @@ export function ResumeView() {
           </Button>
         </fieldset>
 
-        <div role="status" aria-live="polite" className="space-y-4 empty:hidden">
+        {/* Kept rendered while empty, so the status is announced; the negative margin
+            cancels the card's stack gap while it is empty. */}
+        <div role="status" aria-live="polite" className="space-y-4 empty:-mt-6">
           {uploading ? (
             <Notice tone="info">
               <span className="flex items-center gap-2">
@@ -375,7 +382,7 @@ export function ResumeView() {
                 {t.factsTitle}
               </h2>
 
-              <FactEditor facts={facts} onChange={onChange} announce={announce} />
+              <FactEditor facts={facts} generation={generation} onChange={onChange} announce={announce} />
 
               {needStorage && !consentState.loading ? (
                 <div className="space-y-1 rounded-lg border border-line bg-surface-2 p-4 sm:p-6">
@@ -408,7 +415,7 @@ export function ResumeView() {
                 <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
                   {/* Errors are announced here; success is announced once, by the toast,
                       so the "Facts saved." line below is visible but not live. */}
-                  <div role="status" aria-live="polite" className="empty:hidden">
+                  <div role="status" aria-live="polite" className="empty:-mt-1">
                     {saveMessage?.tone === "danger" ? (
                       <p className="flex items-start gap-1.5 text-sm font-medium text-danger">
                         <BlockIcon className="mt-0.5 shrink-0" />
