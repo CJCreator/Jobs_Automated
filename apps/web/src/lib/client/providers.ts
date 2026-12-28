@@ -2,7 +2,7 @@
 // is only the fallback while that request loads or if it fails; it never
 // includes the development test provider.
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { api } from "./api";
 import type { ProviderOption } from "./types";
 
@@ -13,11 +13,23 @@ export const FALLBACK_PROVIDERS: ProviderOption[] = [
 ];
 
 let cached: ProviderOption[] | null = null;
+const listeners = new Set<() => void>();
 
-/** The providers to offer: the server's list once it arrives, the fallback until then. */
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * The providers to offer: the server's list once it arrives, the fallback until then.
+ * Hydration always renders the fallback, as the server did, even when another
+ * component's request has already filled the cache.
+ */
 export function useProviders(): { providers: ProviderOption[]; loaded: boolean } {
-  const [providers, setProviders] = useState<ProviderOption[]>(cached ?? FALLBACK_PROVIDERS);
-  const [loaded, setLoaded] = useState(cached !== null);
+  const providers = useSyncExternalStore(subscribe, () => cached ?? FALLBACK_PROVIDERS, () => FALLBACK_PROVIDERS);
+  const loaded = useSyncExternalStore(subscribe, () => cached !== null, () => false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -25,8 +37,7 @@ export function useProviders(): { providers: ProviderOption[]; loaded: boolean }
       .then((res) => {
         if (!Array.isArray(res.providers) || res.providers.length === 0) return;
         cached = res.providers;
-        setProviders(res.providers);
-        setLoaded(true);
+        listeners.forEach((notify) => notify());
       })
       .catch(() => {
         // Keep the fallback list.
