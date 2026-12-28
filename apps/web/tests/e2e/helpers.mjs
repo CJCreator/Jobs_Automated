@@ -111,8 +111,11 @@ export function smallTargets(page) {
     for (const el of nodes) {
       const style = getComputedStyle(el);
       if (style.display === "none" || style.visibility === "hidden") continue;
-      const r = el.getBoundingClientRect();
+      let r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
+      // A screen-reader-only radio or checkbox (1x1) is not what gets tapped: its wrapping label is, so
+      // that is measured against the same 24px. A control drawn at any visible size is measured itself.
+      if ((el.type === "radio" || el.type === "checkbox") && r.width <= 1 && r.height <= 1 && el.closest("label")) r = el.closest("label").getBoundingClientRect();
       // The skip link waits above the viewport until focused.
       if (el.classList.contains("skip-link") && r.bottom <= 0) continue;
       if (r.width < 23.5 || r.height < 23.5) {
