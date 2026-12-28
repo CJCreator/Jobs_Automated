@@ -721,10 +721,6 @@ const SHARD = (() => {
     console.log(`  ❌ ${fromFlag ? '--shard' : 'CAREER_OPS_TEST_SHARD'} takes i/N with 1 <= i <= N, e.g. ${fromFlag ? '--shard 2/3' : 'CAREER_OPS_TEST_SHARD=2/3'} (got "${raw}")`);
     process.exit(1);
   }
-  if (JOBS === 1) {
-    console.log('  ❌ a shard runs its suites in parallel slots: use --jobs 2 or more with --shard');
-    process.exit(1);
-  }
   return { index: Number(m[1]), count: Number(m[2]) };
 })();
 // Everything this run starts inherits a serial default. Some suites launch a
@@ -787,7 +783,10 @@ if (INLINE_CHILD === null) {
 // suites start now, not after them. One suite gains nothing from a process of
 // its own, as in runDiscovered(), and none at all is the hard failure
 // runDiscovered() reports once the sections have run.
-if (INLINE_CHILD === null && JOBS > 1) {
+// A shard takes the parallel path at any job count: the serial loop below runs
+// every suite, which would repeat the other shards' work. With one job the pool
+// is one slot and the suites run one after another.
+if (INLINE_CHILD === null && (JOBS > 1 || SHARD !== null)) {
   const all = discoverTests(TESTS_DIR);
   const files = SHARD === null ? all : all.filter((_, i) => i % SHARD.count === SHARD.index - 1);
   if (SHARD !== null) console.log(`\n🧪 career-ops test suite (shard ${SHARD.index}/${SHARD.count}: ${files.length} of ${all.length} suites)\n`);
