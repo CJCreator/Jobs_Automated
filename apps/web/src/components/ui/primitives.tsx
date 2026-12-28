@@ -190,7 +190,7 @@ export function Checkbox({
         id={id}
         type="checkbox"
         aria-describedby={describedBy}
-        className="mt-3 size-5 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed"
+        className="mt-2.5 size-6 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed"
         {...rest}
       />
       <label htmlFor={id} className="min-w-0 cursor-pointer py-2.5 leading-normal">
@@ -237,7 +237,7 @@ export function RadioCardGroup<T extends string>({
                 onChange={() => onChange(option.value)}
                 aria-labelledby={`${id}-label`}
                 aria-describedby={option.description ? `${id}-description` : undefined}
-                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand"
+                className="size-6 shrink-0 cursor-pointer accent-brand"
               />
               <span className="min-w-0">
                 <span id={`${id}-label`} className="block font-medium text-ink">

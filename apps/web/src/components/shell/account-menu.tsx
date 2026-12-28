@@ -9,6 +9,7 @@ import { Avatar, Kbd } from "@/components/ui/layout";
 import { Menu, menuItemClass } from "@/components/ui/overlay";
 import { Checkbox } from "@/components/ui/primitives";
 import { setShortcutsEnabled, useShortcutsEnabled } from "@/components/ui/shortcuts-setting";
+import { initialsFromEmail } from "@/components/ui/ui-logic.mjs";
 import { en } from "@/i18n/en";
 import { NAV_ITEMS } from "./nav";
 
@@ -31,7 +32,8 @@ export function AccountMenu({ email, aiInUse, signOut }: { email: string; aiInUs
       trigger={(props) => (
         <button
           {...props}
-          aria-label={h.accountMenu}
+          // The visible initials are part of the name (WCAG 2.5.3, label in name).
+          aria-label={h.accountMenuName(initialsFromEmail(email))}
           title={email}
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-(--dur-1) hover:bg-surface-2"
         >
