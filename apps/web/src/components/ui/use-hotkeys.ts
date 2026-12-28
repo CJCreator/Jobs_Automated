@@ -3,7 +3,8 @@
 // Keyboard shortcuts: single keys ("j") and two-key sequences ("g h", 1s
 // window). Ignored while typing in a field or while Ctrl, Meta or Alt is held,
 // so browser and screen-reader shortcuts keep working. Shift is allowed.
-// Off for everyone while the user has switched shortcuts off in the account menu.
+// Off for everyone while the user has switched shortcuts off in the account menu,
+// and while a modal dialog is open.
 
 import { useEffect, useRef } from "react";
 import { useShortcutsEnabled } from "./shortcuts-setting";
@@ -35,6 +36,8 @@ export function useHotkeys(map: HotkeyMap, { enabled: wanted = true }: { enabled
       if (e.defaultPrevented || e.repeat || e.isComposing) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isTypingTarget(e.target)) return;
+      // A modal owns the keyboard: "g h" must not navigate away from a busy dialog.
+      if (document.querySelector("dialog[open]")) return;
       const bindings = Object.keys(mapRef.current);
       const step = matchHotkey(bindings, pending, e.key, performance.now());
       pending = step.pending;
