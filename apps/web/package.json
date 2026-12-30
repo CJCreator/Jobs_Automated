@@ -21,7 +21,7 @@
     "node": "^22.18.0 || >=23.6.0"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.10.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.5.16",
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/source-serif-4": "^6.0.1",
